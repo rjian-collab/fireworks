@@ -9,7 +9,7 @@ export class Sound {
   async enable() {
     if (!this.ctx) {
       const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.master = c.createGain(); this.master.gain.value = .8;
+      this.master = c.createGain(); this.master.gain.value = .58;
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
       this.master.connect(comp).connect(c.destination);
       const n = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0);
