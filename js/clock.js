@@ -3,7 +3,7 @@
 let offset = 0;
 export const clock = { synced: false, error: null, simulated: false, now: () => Date.now() + offset };
 
-const sim = new URLSearchParams(location.search).get('now');
+const sim = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('now'); // 僅限本機測試
 if (sim && !isNaN(Date.parse(sim))) { offset = Date.parse(sim) - Date.now(); clock.simulated = true; }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));

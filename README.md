@@ -19,6 +19,7 @@
 ## 修改
 
 - `js/show.js`：編排本體（`buildProgram`）、配色（`PALETTES`）、鏡頭（`camera`）
+- `js/show.js` 的 `TRAILER`：預演按鈕播放的加速預告片段；完整節目只在準點播出
 - `js/festivals.js`：節日與時刻（農曆日期表列到 2036 年）
 - `js/engine.js`：WebGL 2 渲染（星體、煙霧受光、河面倒影）
 - `js/audio.js`：配樂與音爆合成
@@ -31,7 +32,7 @@ DAOKO × 米津玄師「打上花火」，YouTube 頻道 daoko_jp 官方影片�
 
 以 YouTube 官方播放器嵌入，本 repo 不含任何音檔，著作權屬原權利人。本站為個人非營利作品。YouTube 無法載入時改用程式合成的配樂。
 
-## 測試用網址參數
+## 測試用網址參數（只在 localhost 有效）
 
 - `?show=newyear&t=272`：停在跨年節目的第 272 秒
 - `?now=2026-12-31T23:58:50%2B08:00`：模擬現在時間，測試自動施放

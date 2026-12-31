@@ -26,6 +26,17 @@ export const PALETTES = {
 export const swatches = p => [p.ring[0][0], p.ring[1][0], p.crown];
 export const css = c => `rgb(${c.map(v => Math.round(255 * Math.pow(v, 1 / 2.2))).join(' ')})`;
 
+// 預告：只快轉這幾段（[起, 迄, 倍速]），刻意避開零點主彈、千輪、三連尺玉、鳳凰與正三尺玉
+export const TRAILER = [[22, 49, 4], [93, 117, 4], [133.5, 144.8, 3], [187, 203, 4]];
+export function trailer(sec) { // 預告播到第幾秒 → 節目秒數、倍速、段落前後的淡入淡出；播完回傳 null
+  for (const [i, [a, b, rate]] of TRAILER.entries()) {
+    const len = (b - a) / rate;
+    if (sec < len) return { i, pos: a + sec * rate, rate, dip: Math.min(1, sec / .35, (len - sec) / .35) };
+    sec -= len;
+  }
+  return null;
+}
+
 export const ACTS = [
   { name: '河岸序曲', from: 0 }, { name: '倒數', from: 53.2, short: true }, { name: '零點綻放', from: 63.2 }, { name: '匠心顯影', from: 93 },
   { name: '鳳凰展翼', from: 140.7 }, { name: '間', from: 182, short: true }, { name: '千輪再起', from: 210.6 }, { name: '正三尺玉', from: 261 },

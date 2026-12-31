@@ -27,14 +27,14 @@ export class Sound {
     if (this.bus) { const b = this.bus; b.gain.setTargetAtTime(0, this.ctx.currentTime, .04); setTimeout(() => b.disconnect(), 400); this.bus = null; }
   }
   // 每個畫格呼叫：把 [cursor, t+LOOK) 內的事件排入時間軸
-  update(program, t) {
+  update(program, t, rate = 1) { // rate：預告快轉的倍速
     if (!this.on || !program) return;
     if (this.last !== undefined && Math.abs(t - this.last) > 1.5) this.reset();
     this.last = t;
     if (!this.bus) { this.bus = this.ctx.createGain(); this.bus.connect(this.master); this.bus.connect(this.verb); }
     if (this.cursor === null) this.cursor = t;
-    const end = t + LOOK; if (end <= this.cursor) return;
-    const at = x => this.ctx.currentTime + Math.max(0, x - t);
+    const end = t + LOOK * rate; if (end <= this.cursor) return;
+    const at = x => this.ctx.currentTime + Math.max(0, x - t) / rate;
     this.vol = 1;
     for (const s of program.sounds) { const x = s.t + (DELAY[s.type] ?? FAR); if (x >= this.cursor && x < end) this.fire(s, at(x)); }
     this.vol = 2.4; // 配樂相對音爆的音量

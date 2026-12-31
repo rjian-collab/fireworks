@@ -3,10 +3,10 @@ import { Sound } from './audio.js';
 import { Music, TRACK } from './music.js';
 import { clock, sync } from './clock.js';
 import { FESTIVALS, upcoming } from './festivals.js';
-import { DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, fade } from './show.js';
+import { DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, fade, trailer } from './show.js';
 
 const $ = id => document.getElementById(id), stage = $('stage');
-const query = new URLSearchParams(location.search);
+const query = new URLSearchParams(location.search), isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 let engine;
@@ -20,9 +20,9 @@ function program(id) {
 }
 const idle = engine?.load(buildIdle(PALETTES.newyear));
 
-/* ---------- 狀態：wait 倒數、live 準時施放、rehearse 預演 ---------- */
+/* ---------- 狀態：wait 倒數、live 準時施放、rehearse 加速預告（完整節目只在準點播出） ---------- */
 let mode = 'wait', next = upcoming(clock.now()), item = next[0], picked = null;
-let pos = 0, playing = false, prev = performance.now(), lastMove = 0, lastTen = null;
+let pos = 0, clip = 0, cut = null, playing = false, prev = performance.now(), lastMove = 0, lastTen = null;
 const wind = 2, smoke = 1;
 
 const pad = n => String(n).padStart(2, '0');
@@ -36,9 +36,10 @@ function setMode(m) {
   $('play').hidden = m === 'live';
   $('play').classList.toggle('active', m === 'rehearse');
   $('play').setAttribute('aria-label', m === 'rehearse' ? 'Stop preview' : 'Preview');
+  if (m !== 'rehearse') cut = null;
   if (m === 'wait') { pos = 0; playing = false; $('ten').classList.remove('beat', 'soft'); $('ten').textContent = ''; }
 }
-function rehearse(it, at = 0, run = true) { picked = it; pos = at; playing = run; lastMove = performance.now(); setMode('rehearse'); }
+function preview(it) { picked = it; clip = 0; cut = trailer(0); pos = cut.pos; playing = true; lastMove = performance.now(); setMode('rehearse'); }
 
 /* ---------- 操作 ---------- */
 // 瀏覽器要等使用者點過頁面才准播放聲音：第一次點擊或按鍵就開啟
@@ -48,7 +49,7 @@ async function unlock() {
   try { await sound.enable(); } catch { sound.on = false; }
 }
 addEventListener('click', unlock); addEventListener('keydown', unlock);
-$('play').onclick = () => { mode === 'wait' ? rehearse(item) : setMode('wait'); };
+$('play').onclick = () => { mode === 'wait' ? preview(item) : setMode('wait'); };
 $('full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.().catch(() => {}); };
 if (!stage.requestFullscreen) $('full').hidden = true;
 document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; $('full').classList.toggle('active', on); $('full').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen'); });
@@ -73,22 +74,22 @@ function step(ts) {
   if (t >= DURATION) { next = upcoming(now); item = next[0]; t = (now - item.at) / 1000 + ZERO; if (mode === 'live') setMode('wait'); }
   if (t >= 0 && mode !== 'live') setMode('live');
   if (mode === 'live') pos = t;
-  else if (mode === 'rehearse' && playing) { pos += dt; if (pos >= DURATION) setMode('wait'); }
+  else if (mode === 'rehearse' && playing) { clip += dt; const c = trailer(clip); if (!c) setMode('wait'); else { if (c.i !== cut.i) sound.reset(); cut = c; pos = c.pos; } }
   if (mode === 'wait') drawWait(now);
   else {
-    const it = showing(), k = Math.ceil(ZERO - pos - .001), ten = pos < ZERO && k >= 1 ? k : null;
+    const it = showing(), k = Math.ceil(ZERO - pos - .001), ten = mode === 'live' && pos < ZERO && k >= 1 ? k : null;
     if (ten !== lastTen) { lastTen = ten; const el = $('ten'); el.classList.remove('beat'); el.classList.toggle('soft', ten > 10); if (ten > 10) el.textContent = `0${Math.floor(ten / 60)}:${pad(ten % 60)}`; else if (ten) { el.textContent = ten; void el.offsetWidth; el.classList.add('beat'); } if (mode === 'live') document.title = ten ? el.textContent : it.f.title(it.y); }
   }
   stage.classList.toggle('quiet', mode !== 'wait' && (mode === 'live' || playing) && ts - lastMove > 2600);
   const running = mode === 'live' || (mode === 'rehearse' && playing);
-  stage.classList.toggle('music', sound.on && music.ready && mode !== 'wait');
-  sound.withScore = !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
-  if (running) { sound.update(program(showing().f.palette).p, pos); if (sound.on) music.update(pos, ts); } else music.stop();
+  stage.classList.toggle('music', sound.on && music.ready && mode === 'live');
+  sound.withScore = mode === 'live' && !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
+  if (running) { sound.update(program(showing().f.palette).p, pos, cut?.rate); if (sound.on && mode === 'live') music.update(pos, ts); } else music.stop();
   if (engine && visible) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
     shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
     if (mode === 'wait') engine.render(calm.matches ? null : idle, (now / 1000) % IDLE_LEN, { ...o, cam: camera(0), lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
-    else { const f = fade(pos); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam: camera(pos), lamp, fade: f }); shown = f; }
+    else { const f = fade(pos) * (cut?.dip ?? 1); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam: camera(pos), lamp, fade: f }); shown = f; }
   }
 }
 // 裝置跟不上時逐級降低繪圖解析度，維持流暢
@@ -115,6 +116,6 @@ requestAnimationFrame(loop); resync(); setInterval(resync, 6e5);
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (Date.now() - hiddenAt > 6e4) resync(); });
 
-// 直接連到某場預演的某一秒：?show=newyear&t=50
-const want = FESTIVALS.find(f => f.id === query.get('show'));
-if (want) rehearse(next.find(n => n.f === want), Math.min(DURATION, Math.max(0, +query.get('t') || 0)), !query.has('t'));
+// 僅限本機開發：?show=newyear&t=50 停在某一秒
+const want = isLocal && FESTIVALS.find(f => f.id === query.get('show'));
+if (want) { picked = next.find(n => n.f === want); pos = Math.min(DURATION, Math.max(0, +query.get('t') || 0)); setMode('rehearse'); }
