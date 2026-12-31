@@ -30,6 +30,22 @@ a:hover{color:var(--gold)}
 .deck .line{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .deck .on,.deck .active .off{display:none}
 .deck .active .on{display:inline}
+/* 回放選單：從按鈕上方滑出的薄毛玻璃 */
+.shows{position:absolute;left:var(--pad);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 66px);width:min(320px,100% - 2*var(--pad));max-height:min(352px,100% - 170px);overflow-y:auto;scrollbar-width:none;padding:6px;border:1px solid #ffffff2e;border-radius:20px;background:#1a203a4d;-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px #ffffff26,0 18px 50px #0006;opacity:0;visibility:hidden;transform:translateY(28px);transform-origin:80px 100%;transition:transform .38s cubic-bezier(.2,.9,.25,1),opacity .24s,visibility 0s .38s}
+.shows.open{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.shows button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:0;border-radius:14px;background:none;color:var(--ice);font:inherit;font-size:16px;line-height:1.4;text-align:left;cursor:pointer}
+.shows button:hover{background:#ffffff1f}
+.shows button:focus-visible{outline-offset:-2px;border-radius:14px}
+.shows i{display:flex}
+.shows u{width:12px;height:12px;border-radius:50%}
+.shows u+u{margin-left:-4px}
+.shows time{margin-left:auto;color:#d5d9e6;font-size:14px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.shows{transform:none;transition:none}}
+#seek{--at:0%;-webkit-appearance:none;appearance:none;align-self:center;width:clamp(110px,30vw,420px);height:44px;margin:0 0 0 4px;background:none;cursor:pointer}
+#seek::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold) var(--at),#747d99 var(--at))}
+#seek::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold) var(--at),#747d99 var(--at))}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--ice)}
+#seek::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--ice)}
 .stage.quiet{cursor:none}
 .stage.quiet .deck{opacity:0}
 .stage.quiet .deck:has(:focus-visible){opacity:1}
@@ -40,6 +56,6 @@ a:hover{color:var(--gold)}
 .video{position:absolute;right:0;bottom:0;width:240px;height:200px;opacity:0;pointer-events:none}
 .video iframe{display:block;width:100%;height:100%;border:0}
 .player p{position:relative;color:var(--mist);text-align:right}
-@media (max-width:480px){.player{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 62px)}}
+@media (max-width:760px){.player{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 62px)}}
 
 @media (max-height:480px) and (orientation:landscape){.count{font-size:64px}}

@@ -25,13 +25,21 @@
   <aside class="player" aria-label="背景音樂"><div class="video" aria-hidden="true"><div id="yt"></div></div><p>音樂：<a class="song" target="_blank" rel="noopener"></a></p></aside>
   <p class="fail" id="fail" hidden></p>
 
+  <div class="shows" id="shows" role="group" aria-label="選擇要回放的煙火" inert></div>
   <div class="deck">
     <button id="play" type="button" aria-label="Preview">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M8 5.2v13.6L19 12z"/><path class="on" d="M7 7h10v10H7z"/></svg>
     </button>
+    <button id="replay" type="button" aria-label="Replay" aria-expanded="false" aria-controls="shows">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off line" d="M4.5 4.5v5h5M5 9.3A8 8 0 1 1 4 13"/><path class="off" d="M10.2 9.4v6.8l5.4-3.4z"/><path class="on" d="M7 7h10v10H7z"/></svg>
+    </button>
+    <button id="pause" type="button" aria-label="Pause" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M8 5.2v13.6L19 12z"/><path class="on" d="M7 6h3.6v12H7zM13.4 6H17v12h-3.6z"/></svg>
+    </button>
     <button id="full" type="button" aria-label="Full screen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off line" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="on line" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
     </button>
+    <input id="seek" type="range" min="0" value="0" step="1" aria-label="Seek" hidden>
   </div>
 </section>
 </main>

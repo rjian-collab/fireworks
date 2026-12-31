@@ -25,6 +25,13 @@ export const FESTIVALS = [
   { id: 'xmas', name: '聖誕節', palette: 'xmas', at: y => taipei(y, 12, 25, 20), title: () => '聖誕煙火', big: () => '聖誕快樂', sub: () => '十二月二十五日', note: () => '翠綠、鍶紅與銀' },
 ];
 
+// 開站以來已經播完的場次，新的在前，供回放選單使用
+export function aired(now, tail = 219.8e3) {
+  const list = [];
+  for (let y = 2027; y <= new Date(now + H8).getUTCFullYear(); y++) for (const f of FESTIVALS) { const at = f.at(y); if (at !== null && at + tail <= now) list.push({ f, y, at }); }
+  return list.sort((a, b) => b.at - a.at);
+}
+
 // 從 now 起，每個節日最近的一場（節目進行中的也算）
 export function upcoming(now, tail = 219.8e3) {
   const y0 = new Date(now + H8).getUTCFullYear(), list = [];

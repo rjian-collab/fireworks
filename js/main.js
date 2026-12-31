@@ -2,9 +2,9 @@ import { Engine } from './engine.js';
 import { Sound } from './audio.js';
 import { Music, TRACK } from './music.js';
 import { clock, sync } from './clock.js';
-import { FESTIVALS, upcoming } from './festivals.js';
+import { FESTIVALS, aired, upcoming } from './festivals.js';
 import { Drones } from './drones.js';
-import { DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, fade, trailer } from './show.js';
+import { DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, css, fade, swatches, trailer } from './show.js';
 
 const $ = id => document.getElementById(id), stage = $('stage');
 const query = new URLSearchParams(location.search), isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -21,26 +21,52 @@ function program(id) {
 }
 const idle = engine?.load(buildIdle(PALETTES.newyear));
 
-/* ---------- 狀態：wait 倒數、live 準時施放、rehearse 加速預告（完整節目只在準點播出） ---------- */
+/* ---------- 狀態：wait 倒數、live 準時施放、rehearse 加速預告、replay 完整回放選單裡選的一場 ---------- */
 let mode = 'wait', next = upcoming(clock.now()), item = next[0], picked = null;
 let pos = 0, clip = 0, cut = null, playing = false, prev = performance.now(), lastMove = 0;
 const wind = 2, smoke = 1;
 
 const pad = n => String(n).padStart(2, '0');
-const showing = () => mode === 'rehearse' ? picked : item;
+const showing = () => mode === 'rehearse' || mode === 'replay' ? picked : item;
 const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
 
 const hush = () => { sound.reset(); music.stop(); };
 function setMode(m) {
   mode = m; hush();
   stage.classList.toggle('playing', m !== 'wait');
-  $('play').hidden = m === 'live';
+  $('play').hidden = m === 'live' || m === 'replay';
+  menu(false);
+  $('replay').hidden = m === 'live' || m === 'rehearse';
+  $('pause').hidden = $('seek').hidden = m !== 'replay';
+  $('replay').classList.toggle('active', m === 'replay');
+  $('replay').setAttribute('aria-label', m === 'replay' ? 'Stop replay' : 'Replay');
   $('play').classList.toggle('active', m === 'rehearse');
   $('play').setAttribute('aria-label', m === 'rehearse' ? 'Stop preview' : 'Preview');
   if (m !== 'rehearse') cut = null;
   if (m === 'wait') { pos = 0; playing = false; }
 }
 function preview(it) { picked = it; clip = 0; cut = trailer(0); pos = cut.pos; playing = true; lastMove = performance.now(); setMode('rehearse'); }
+function replay(show) { picked = show; pos = 0; lastMove = performance.now(); setMode('replay'); setPlaying(true); }
+const day = at => { const d = new Date(at + 288e5); return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+function menu(open) { // 回放選單：列出播過的每一場
+  const el = $('shows'), had = el.contains(document.activeElement);
+  if (open) el.replaceChildren(...aired(clock.now()).map(s => {
+    const b = document.createElement('button'), dots = document.createElement('i'), name = document.createElement('span'), date = document.createElement('time');
+    b.type = 'button'; dots.append(...swatches(PALETTES[s.f.palette]).map(c => { const u = document.createElement('u'); u.style.background = css(c); return u; }));
+    name.textContent = s.f.title(s.y); date.textContent = day(s.at); b.append(dots, name, date);
+    b.onclick = () => { replay(s); $('replay').focus({ preventScroll: true }); }; return b;
+  }));
+  el.classList.toggle('open', open); el.inert = !open; $('replay').setAttribute('aria-expanded', open);
+  if (open) el.firstElementChild?.focus({ preventScroll: true }); else if (had) $('replay').focus({ preventScroll: true });
+}
+function setPlaying(on) {
+  playing = on; if (!on) hush();
+  $('pause').classList.toggle('active', on); $('pause').setAttribute('aria-label', on ? 'Pause' : 'Play');
+}
+function drawSeek() {
+  const s = Math.floor(pos), el = $('seek'); if (+el.value === s && el.dataset.v) return;
+  el.dataset.v = 1; el.value = s; el.style.setProperty('--at', `${pos / DURATION * 100}%`); el.setAttribute('aria-valuetext', `${Math.floor(s / 60)}:${pad(s % 60)}`);
+}
 
 /* ---------- 操作 ---------- */
 // 瀏覽器要等使用者點過頁面才准播放聲音：第一次點擊或按鍵就開啟
@@ -51,6 +77,12 @@ async function unlock() {
 }
 addEventListener('click', unlock); addEventListener('keydown', unlock);
 $('play').onclick = () => { mode === 'wait' ? preview(item) : setMode('wait'); };
+$('replay').onclick = () => { mode === 'replay' ? setMode('wait') : menu(!$('shows').classList.contains('open')); };
+addEventListener('pointerdown', e => { if (!e.target.closest('#shows, #replay')) menu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+$('pause').onclick = () => setPlaying(!playing);
+$('seek').max = Math.floor(DURATION) - 1;
+$('seek').oninput = e => { pos = +e.target.value; hush(); delete e.target.dataset.v; drawSeek(); }; // hush 之後，下一個畫格會讓歌曲從新位置接上
 $('full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.().catch(() => {}); };
 if (!stage.requestFullscreen) $('full').hidden = true;
 document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; $('full').classList.toggle('active', on); $('full').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen'); });
@@ -73,21 +105,22 @@ let shown = 1, lamp = 1, visible = true, wake = null;
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(stage);
 
 function step(ts) {
-  const dt = Math.min(.25, (ts - prev) / 1000); prev = ts;
+  const real = (ts - prev) / 1000, dt = Math.min(.25, real); prev = ts;
   const now = clock.now(); let t = (now - item.at) / 1000 + ZERO; // 本場節目的秒數
   if (t >= DURATION) { next = upcoming(now); item = next[0]; t = (now - item.at) / 1000 + ZERO; if (mode === 'live') setMode('wait'); }
   if (t >= 0 && mode !== 'live') setMode('live');
   if (mode === 'live') pos = t;
   else if (mode === 'rehearse' && playing) { clip += dt; const c = trailer(clip); if (!c) setMode('wait'); else { if (c.i !== cut.i) sound.reset(); cut = c; pos = c.pos; } }
+  else if (mode === 'replay') { if (playing) pos += real; if (pos >= DURATION) setMode('wait'); else drawSeek(); } // 用實際經過時間，分頁在背景時才不會落後歌曲
   if (mode === 'wait') drawWait(now);
   else {
-    const k = Math.ceil(ZERO - pos - .001); label = mode === 'live' && k >= 1 ? k > 10 ? `00:${pad(Math.floor(k / 60))}:${pad(k % 60)}` : String(k) : '';
-    if (mode === 'live') { const title = label || item.f.title(item.y); if (document.title !== title) document.title = title; }
+    const k = Math.ceil(ZERO - pos - .001); label = mode !== 'rehearse' && k >= 1 ? k > 10 ? `00:${pad(Math.floor(k / 60))}:${pad(k % 60)}` : String(k) : '';
+    if (mode !== 'rehearse') { const title = label || showing().f.title(showing().y); if (document.title !== title) document.title = title; }
   }
   stage.classList.toggle('quiet', mode !== 'wait' && (mode === 'live' || playing) && ts - lastMove > 2600);
-  const running = mode === 'live' || (mode === 'rehearse' && playing);
+  const running = mode === 'live' || playing;
   stage.classList.toggle('music', sound.on && music.ready && running);
-  sound.withScore = mode === 'live' && !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
+  sound.withScore = mode !== 'rehearse' && !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
   if (running) { sound.update(program(showing().f.palette).p, pos, cut?.rate); if (sound.on) music.update(cut ? TRACK.preview + clip : pos, ts); } else music.stop();
   if (engine && visible) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
@@ -111,8 +144,8 @@ function pace(ts) {
 function loop(ts) { pace(ts); step(ts); requestAnimationFrame(loop); }
 // 分頁在背景時 rAF 會停；用計時器維持狀態、標題與聲音
 setInterval(() => { if (document.hidden) step(performance.now()); }, 500);
-setInterval(async () => { // 開演前後 10 分鐘內避免螢幕休眠
-  const near = Math.abs(item.at - clock.now()) < 6e5;
+setInterval(async () => { // 開演前後 10 分鐘內與回放時避免螢幕休眠
+  const near = Math.abs(item.at - clock.now()) < 6e5 || (mode === 'replay' && playing);
   try { if (near && !wake && !document.hidden && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.onrelease = () => { wake = null; }; } else if (!near && wake) wake.release(); } catch { wake = null; }
 }, 5000);
 
