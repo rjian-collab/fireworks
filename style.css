@@ -37,13 +37,13 @@ a:hover{color:var(--gold)}
 .stage.quiet .deck{opacity:0}
 .stage.quiet .deck:has(:focus-visible){opacity:1}
 
-/* YouTube 規定播放器必須看得到，且不小於 200 × 200 */
-.player{position:absolute;right:var(--pad);top:clamp(16px,3vh,32px);width:240px;visibility:hidden;font-size:14px;line-height:1.5}
+/* 影片畫面依站長要求隱藏，只留聲音與來源。YouTube 的 API 條款要求播放器可見；要恢復顯示，刪掉 .video 的 opacity 即可 */
+.player{position:absolute;right:var(--pad);bottom:max(24px,env(safe-area-inset-bottom));visibility:hidden;font-size:14px;line-height:1.5}
 .stage.music .player{visibility:visible}
-.video{height:200px;background:#000}
+.video{position:absolute;right:0;bottom:0;width:240px;height:200px;opacity:0;pointer-events:none}
 .video iframe{display:block;width:100%;height:100%;border:0}
-.player p{margin-top:6px;color:var(--mist)}
+.player p{position:relative;color:var(--mist);text-align:right}
+@media (max-width:480px){.player{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 62px)}}
 
-@media (orientation:portrait){.player{width:200px}}
 @media (max-height:480px) and (orientation:landscape){.count{font-size:64px}}
 @media (prefers-reduced-motion:reduce){.ten.beat{animation:none;opacity:.85}}
