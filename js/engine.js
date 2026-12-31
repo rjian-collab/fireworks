@@ -1,14 +1,14 @@
 // WebGL2 渲染：粒子位置由時間直接解出（無累積狀態），所以可任意拖曳時間軸。
-const CAM = { y: 2, z: 350, pitch: 18 * Math.PI / 180 };
+// 16 mm 超廣角移軸鏡頭：垂直線不歪斜；天空與水面高度比為 1 : 0.6
+const EYE = 2, LENS = .63, HZ = .375;
 const HEAD = `#version 300 es
 precision highp float;`;
 
 const PROJECT = `
-uniform vec4 uCam; uniform vec2 uLens;
+uniform vec2 uCam; uniform vec2 uLens; // uCam：鏡頭高度、距離
 vec4 project(vec3 p){
-  vec3 q=p-vec3(0.,uCam.x,uCam.y); float f=-q.z;
-  float d=f*uCam.w+q.y*uCam.z, y=q.y*uCam.w-f*uCam.z;
-  return vec4(q.x/uLens.x,y/uLens.y,0.,d);
+  float d=max(uCam.y-p.z,1.);
+  return vec4(p.x/uLens.x,(p.y-uCam.x)/uLens.y+d*${(HZ * 2 - 1).toFixed(3)},0.,d);
 }`;
 
 const STAR_VS = `${HEAD}
@@ -22,26 +22,32 @@ void main(){
   float lag=aX.x*pow(u,1.35), age=uT-aT.x, sa=age-lag;
   gl_PointSize=1.; vC=vec3(0);
   if(sa<0.||sa>aT.y){gl_Position=vec4(9.,9.,9.,1.);return;}
-  float k=aT.z,q=(1.-exp(-k*sa))/k, s=(sa-q)/k*k;
-  vec3 p=aO.xyz+aV.xyz*q; p.y-=aT.w/k*s;
-  p.x+=uWind*aO.w*(s+lag);
+  float k=aT.z,q=(1.-exp(-k*sa))/k;
+  // 前約 1.2 秒由初速主導成球，之後水平速度耗盡，轉為近乎垂直的緩墜
+  float s=sa-(1.-exp(-.75*sa))/.75;
+  bool up=aO.w<0.;
+  vec3 p=up?aO.xyz+aV.xyz*(1.-pow(max(0.,1.-sa/aT.y),1.7)):aO.xyz+aV.xyz*q-vec3(0.,aT.w*s,0.);
+  p.x+=uWind*(up?lag:aO.w*(sa-q+lag));
   float r1=h(aX.w*91.+u*37.)-.5, r2=h(aX.w*53.+u*71.)-.5;
   p+=vec3(r1,r2,0.)*lag*1.5; p.y-=lag*lag*.9;
   gl_Position=project(p);
+  if(p.y<0.){gl_Position=vec4(9.,9.,9.,1.);return;}
   float life=sa/aT.y;
-  float b=aC.w*(1.-smoothstep(.55,1.,life))*exp(-u*aV.w);
+  float b=aC.w*(1.-smoothstep(up?.93:.5,1.,life))*exp(-u*aV.w);
   b*=mix(1.,.35+1.3*h(aX.w*17.+u*91.+floor(uT*24.)*.13),step(.02,u));
-  b*=1.+1.6*exp(-sa*7.);
-  if(aX.z>0.) b*=mix(step(.62,h(floor(age*aX.z+aX.w*7.)+aX.w*331.))*2.2,.75,uCalm);
-  vec3 c=mix(aC.rgb,aD.rgb,smoothstep(aD.w-.12,aD.w+.3,sa));
-  bool fl=aX.y>10.; if(fl) b*=mix(1.,.25,uCalm);
+  if(!up) b*=1.+1.2*exp(-sa*6.);
+  if(aX.z>0.&&(aD.w>90.||sa>aD.w)) b*=mix(step(.62,h(floor(age*aX.z+aX.w*7.)+aX.w*331.))*2.2,.75,uCalm);
+  vec3 c=mix(aC.rgb,aD.rgb,smoothstep(aD.w-.08,aD.w+.22,sa));
+  // 長尾末梢冷卻成暗橘色
+  float cool=smoothstep(.35,1.4,aX.x)*clamp(u*.85+life*.35,0.,1.); c=mix(c,vec3(.95,.27,.045)*dot(c,vec3(.4,.5,.1))*1.5,cool);
+  bool fl=aX.y>20.; if(fl) b*=mix(1.,.25,uCalm);
   float px=aX.y*uH/(uLens.y*gl_Position.w)*(fl?1.:mix(1.,.55,u));
   float m=fl?px:max(px,1.6); b*=min(1.,px*px/(m*m)+.25*float(!fl));
   gl_PointSize=min(m,1000.); vC=c*b+(u<.02&&!fl?vec3(.22)*b:vec3(0));
 }`;
 const STAR_FS = `${HEAD}
 in vec3 vC; out vec4 o;
-void main(){vec2 d=gl_PointCoord*2.-1.;float r=dot(d,d);if(r>1.)discard;float a=exp(-r*3.2)*(1.-r);o=vec4(vC*a*3.0,1.);}`;
+void main(){vec2 d=gl_PointCoord*2.-1.;float r=dot(d,d);if(r>1.)discard;float a=exp(-r*3.2)*(1.-r);o=vec4(vC*a*2.7,1.);}`;
 
 const SMOKE_VS = `${HEAD}
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aS;
@@ -70,28 +76,30 @@ c+=2.*(texture(uS,uv+p).rgb+texture(uS,uv-p).rgb+texture(uS,uv+vec2(p.x,-p.y)).r
 
 const FINAL_FS = `${HEAD}
 in vec2 uv; out vec4 o;
-uniform sampler2D uScene,uBloom,uWide,uSmokeT,uCity; uniform float uHz,uTime,uSmoke,uGain,uAspect;
+uniform sampler2D uScene,uBloom,uWide,uSmokeT,uCity; uniform float uHz,uTime,uSmoke,uGain,uAspect,uLamp,uFade;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return n2(p)*.5+n2(p*2.1+7.)*.3+n2(p*4.3+3.)*.2;}
 vec3 sky(vec2 p){
   float e=clamp((p.y-uHz)/(1.-uHz),0.,1.);
-  vec3 c=mix(vec3(.020,.008,.031),vec3(.0022,.0016,.0095),pow(e,.55));
-  c+=vec3(.034,.015,.012)*exp(-e*11.);
+  vec3 c=mix(vec3(.0085,.0095,.0230),vec3(.0012,.0015,.0060),pow(e,.6))+vec3(.012,.008,.006)*exp(-e*13.);
   vec2 g=floor(p*vec2(uAspect,1.)*620.); float s=h2(g);
-  c+=vec3(.5,.55,.7)*step(.9991,s)*smoothstep(.15,.6,e)*(.2+.5*h2(g+9.));
-  return c;
+  c+=vec3(.5,.55,.7)*step(.9991,s)*smoothstep(.15,.6,e)*(.15+.35*h2(g+9.));
+  return c*(.45+.55*uLamp);
 }
-vec3 view(vec2 p,float soft){
-  vec3 wide=texture(uWide,p).rgb, bl=texture(uBloom,p).rgb;
-  vec3 sc=mix(texture(uScene,p).rgb,bl*2.2,soft);
+vec3 view(vec2 p){
+  vec3 wide=texture(uWide,p).rgb, bl=texture(uBloom,p).rgb, sc=texture(uScene,p).rgb;
   float d=texture(uSmokeT,p).r*uSmoke;
-  d*=.45+1.1*fbm(p*vec2(uAspect,1.)*7.+vec2(-uTime*.05,uTime*.02));
+  if(d>.002) d*=.45+1.1*fbm(p*vec2(uAspect,1.)*7.+vec2(-uTime*.05,uTime*.02));
   float tr=exp(-d*.75);
   vec4 ct=texture(uCity,p);
-  vec3 back=mix(sky(p),ct.rgb*ct.rgb*.9+wide*.05*ct.a+vec3(.006,.004,.014),ct.a);
+  vec3 back=mix(sky(p),ct.rgb*ct.rgb*(.25+.75*uLamp)+wide*.045,ct.a);
   vec3 lit=wide*uGain;
-  return back*(.35+.65*tr)+(sc+bl*.7)*uGain*tr+lit*.16+(lit*.85+vec3(.010,.007,.015))*(1.-exp(-d*1.1));
+  return back*(.35+.65*tr)+(sc+bl*.40)*uGain*tr+lit*.06+(lit*.5+vec3(.004,.004,.008))*(1.-exp(-d*1.1));
+}
+vec3 mirror(vec2 p){ // 倒影用的簡化版：柔化光源、少取樣
+  vec3 bl=texture(uBloom,p).rgb; vec4 ct=texture(uCity,p);
+  return ct.rgb*ct.rgb*ct.a*(.25+.75*uLamp)+bl*2.3*uGain;
 }
 vec3 tone(vec3 c){ // 以最大色版壓縮，保留色相，避免白光洗掉金色尾跡
   float m=max(c.r,max(c.g,c.b)); float t=1.-exp(-m*1.35); c*=t/max(m,1e-4);
@@ -99,14 +107,21 @@ vec3 tone(vec3 c){ // 以最大色版壓縮，保留色相，避免白光洗掉�
 }
 void main(){
   vec3 c;
-  if(uv.y>=uHz) c=view(uv,0.);
+  if(uv.y>=uHz) c=view(uv);
   else{
-    float d=uHz-uv.y, z=.035/(d+.012);
-    float w=n2(vec2(uv.x*uAspect*14.*(.4+z*.5),z*34.+uTime*.55))-.5, w2=n2(vec2(uv.x*uAspect*50.,z*90.-uTime*.9))-.5;
-    vec2 p=vec2(uv.x+(w*.030+w2*.012)*(.25+d*5.),uHz+d*2.1+(w*.10+w2*.05)*(.2+d*3.));
-    vec3 r=view(clamp(p,.001,.999),.65);
-    c=r*mix(.62,.34,smoothstep(0.,.22,d))+vec3(.004,.003,.011);
+    // 河面：細波法線把每個亮點拉成垂直光柱
+    float d=uHz-uv.y, z=.05/(d+.015), x=uv.x*uAspect;
+    float n1=n2(vec2(x*12.*(.35+z*.5),z*26.+uTime*.5))-.5, n3=n2(vec2(x*46.*(.35+z*.5),z*80.-uTime*.8))-.5;
+    vec3 r=vec3(0); float ws=0.;
+    for(int i=0;i<7;i++){
+      float q=float(i)/3.-1., w=1.-.55*q*q;
+      vec2 p=vec2(uv.x+(n1*.012+n3*.010)*(.3+d*4.)*(1.+.6*q),uHz+d*1.667+(q*.16+n1*.12+n3*.09)*(.06+d*1.5));
+      r+=mirror(clamp(p,.001,.999))*w; ws+=w;
+    }
+    r/=ws; r+=sky(vec2(-1.,uHz+d*1.667))+texture(uWide,vec2(uv.x,uHz+d*1.667)).rgb*uGain*texture(uSmokeT,vec2(uv.x,uHz+d*1.667)).r*uSmoke*.25; float glint=.62+.9*smoothstep(-.1,.42,n1*.6+n3*.8);
+    c=r*glint*mix(.80,.42,smoothstep(0.,.36,d))+vec3(.0005,.0008,.0028);
   }
+  c*=uFade;
   c=pow(tone(c),vec3(1./2.2));
   o=vec4(c+(h2(gl_FragCoord.xy+fract(uTime))-.5)/255.,1.);
 }`;
@@ -154,14 +169,13 @@ export class Engine {
   }
   resize() {
     const gl = this.gl, c = this.canvas, cw = c.clientWidth || 1280, ch = c.clientHeight || 720;
-    const s = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.6e6 / (cw * ch)));
+    const s = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.6e6 / (cw * ch))) * (this.quality ?? 1);
     const w = Math.max(2, Math.round(cw * s)), h = Math.max(2, Math.round(ch * s));
     if (w === this.w && h === this.h) return;
     this.w = c.width = w; this.h = c.height = h;
     this.aspect = w / h;
-    const v = Math.max(.56, .56 / this.aspect);
-    this.lens = [v * this.aspect, v];
-    this.hz = .5 - .5 * Math.tan(CAM.pitch) / v;
+    this.lens = [LENS * this.aspect, LENS];
+    this.hz = HZ;
     for (const t of this.targets) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
     this.targets = [];
     this.scene = this.target(w, h);
@@ -172,41 +186,31 @@ export class Engine {
     this.smokeT = this.target(w / 4, h / 4);
     this.drawCity();
   }
-  // 港灣天際線剪影，窗燈以固定亂數產生
+  // 河岸：遠山、低矮屋舍、岸燈與一座桁架橋
   drawCity() {
     const { gl, w, h } = this, c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'), base = h * (1 - this.hz), u = h * .56 / this.lens[1];
+    const g = c.getContext('2d'), base = Math.round(h * (1 - this.hz)), u = h;
     let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    g.fillStyle = '#1a1024'; g.beginPath(); g.moveTo(0, base);
-    for (let x = 0; x <= w + 8; x += 8) { const t = x / u; g.lineTo(x, base - u * (.045 + .022 * Math.sin(t * 3.1 + 1) + .012 * Math.sin(t * 7.7))); }
-    g.lineTo(w, base); g.fill();
-    const win = (x, y, bw, bh, p) => {
-      const q = Math.max(1.4, u * .0024), st = q * 2.6;
-      for (let yy = y + st; yy < base - st; yy += st) for (let xx = x + q; xx < x + bw - q; xx += st) if (R() < p) {
-        g.globalAlpha = .25 + R() * .5; g.fillStyle = ['#d99a55', '#e8c184', '#a58ad8', '#8a6a9c'][R() * 4 | 0]; g.fillRect(xx, yy, q, q);
-      }
-      g.globalAlpha = 1;
-    };
-    for (let layer = 0; layer < 2; layer++) for (let x = -u * .02; x < w;) {
-      const bw = u * (.014 + R() * .034), bh = u * (layer ? .016 + R() * .042 : .035 + R() * R() * .085);
-      g.fillStyle = layer ? '#0d0716' : '#140b20'; g.fillRect(x, base - bh, bw, bh);
-      win(x, base - bh, bw, bh, layer ? .2 : .13); x += bw * (layer ? 1.05 : .95) + (R() < .2 ? u * .012 : 0);
+    const ridge = (col, a, b, f, o) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, base); for (let x = 0; x <= w + 6; x += 6) { const t = x / u; g.lineTo(x, base - u * (a + b * Math.sin(t * f + o) + b * .5 * Math.sin(t * f * 2.7 + o * 3) + b * .18 * Math.sin(t * f * 7.1))); } g.lineTo(w, base); g.fill(); };
+    ridge('#10131f', .062, .022, 2.1, 1.2); ridge('#0b0d17', .034, .011, 3.7, 4);
+    for (let x = 0; x < w;) {
+      const bw = u * (.010 + R() * .022), bh = u * (.006 + R() * R() * .020);
+      g.fillStyle = '#07080f'; g.fillRect(x, base - bh, bw, bh);
+      if (R() < .55) { g.globalAlpha = .3 + R() * .4; g.fillStyle = '#d9a05c'; const q = Math.max(1, u * .0016); g.fillRect(x + bw * R(), base - bh * (.3 + R() * .5), q, q); g.globalAlpha = 1; }
+      x += bw * (1 + R() * .5);
     }
-    // 分節高塔
-    const tx = w * (this.aspect > 1 ? .80 : .84), seg = u * .0165;
-    g.fillStyle = '#100819';
-    g.fillRect(tx - u * .019, base - u * .05, u * .038, u * .05);
-    let y = base - u * .05;
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = '#100819'; g.beginPath(); g.moveTo(tx - u * .0125, y); g.lineTo(tx - u * .0165, y - seg); g.lineTo(tx + u * .0165, y - seg); g.lineTo(tx + u * .0125, y); g.fill();
-      g.globalAlpha = .75; g.fillStyle = '#b98cff'; g.fillRect(tx - u * .016, y - seg, u * .032, Math.max(1, u * .0012)); g.globalAlpha = 1;
-      y -= seg;
+    // 橋在畫面右側
+    const bx = w * .70, span = u * .085, n = Math.ceil((w - bx) / span) + 1, deck = base - u * .011;
+    g.strokeStyle = '#1b1d2b'; g.lineWidth = Math.max(1, u * .0013); g.beginPath();
+    for (let i = 0; i < n; i++) { const a = bx + i * span; g.moveTo(a, deck); g.quadraticCurveTo(a + span / 2, deck - u * .034, a + span, deck); for (let j = 1; j < 8; j++) { const k = j / 8, y = deck - u * .034 * 2 * k * (1 - k); g.moveTo(a + span * k, deck); g.lineTo(a + span * k, y); } }
+    g.stroke(); g.fillStyle = '#10121d'; g.fillRect(bx, deck, w - bx, Math.max(1.5, u * .003));
+    for (let i = 0; i < n; i++) g.fillRect(bx + i * span - u * .002, deck, u * .004, base - deck);
+    // 岸燈
+    for (let x = u * .02; x < w; x += u * .052) {
+      const y = base - u * .0045, r = u * .006, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, '#ffcf8f'); gr.addColorStop(.25, '#c98a45aa'); gr.addColorStop(1, '#c98a4500');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
     }
-    g.fillStyle = '#100819'; g.fillRect(tx - u * .008, y - u * .014, u * .016, u * .014); g.fillRect(tx - u * .0012, y - u * .05, u * .0024, u * .04);
-    // 發射平台（駁船）
-    const m = u / (2 * .56 * CAM.z * Math.cos(CAM.pitch)), bx = w / 2;
-    g.fillStyle = '#07030d'; g.fillRect(bx - 70 * m, base - 2.6 * m, 140 * m, 3.4 * m);
-    for (let i = 0; i < 11; i++) g.fillRect(bx + (-60 + i * 12) * m - m, base - 5 * m, 2 * m, 3 * m);
     gl.bindTexture(gl.TEXTURE_2D, this.city);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
@@ -231,8 +235,9 @@ export class Engine {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   render(show, t, o) {
-    const { gl, p } = this;
-    const common = q => { gl.useProgram(q.p); gl.uniform1f(q.u.uT, t); gl.uniform1f(q.u.uWind, o.wind); gl.uniform4f(q.u.uCam, CAM.y, CAM.z, Math.sin(CAM.pitch), Math.cos(CAM.pitch)); gl.uniform2f(q.u.uLens, ...this.lens); };
+    const { gl, p } = this, sky = 2 * (1 - HZ);
+    const dist = Math.max(o.cam.sky / (sky * LENS), o.cam.half / (LENS * this.aspect));
+    const common = q => { gl.useProgram(q.p); gl.uniform1f(q.u.uT, t); gl.uniform1f(q.u.uWind, o.wind); gl.uniform2f(q.u.uCam, EYE, dist); gl.uniform2f(q.u.uLens, ...this.lens); };
     gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.BLEND); gl.clearColor(0, 0, 0, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.fb); gl.viewport(0, 0, this.w, this.h); gl.clear(gl.COLOR_BUFFER_BIT);
     if (show) {
@@ -252,7 +257,7 @@ export class Engine {
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h);
     const f = p.final; gl.useProgram(f.p);
     [['uScene', this.scene.tex], ['uBloom', this.ups[0].tex], ['uWide', this.wide.tex], ['uSmokeT', this.smokeT.tex], ['uCity', this.city]].forEach(([n, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(f.u[n], i); });
-    gl.uniform1f(f.u.uHz, this.hz); gl.uniform1f(f.u.uTime, o.time % 1000); gl.uniform1f(f.u.uSmoke, o.smoke); gl.uniform1f(f.u.uGain, o.gain ?? 1); gl.uniform1f(f.u.uAspect, this.aspect);
+    gl.uniform1f(f.u.uHz, this.hz); gl.uniform1f(f.u.uTime, o.time % 1000); gl.uniform1f(f.u.uSmoke, o.smoke); gl.uniform1f(f.u.uGain, o.gain ?? 1); gl.uniform1f(f.u.uAspect, this.aspect); gl.uniform1f(f.u.uLamp, o.lamp ?? 1); gl.uniform1f(f.u.uFade, o.fade ?? 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
   }
 }

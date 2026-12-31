@@ -16,10 +16,10 @@
 
 ## 修改
 
-- `js/show.js`：點火時序表（`CUES`）、配色（`PALETTES`）
+- `js/show.js`：編排本體（`buildProgram`）、時序表文字（`CUES`）、配色（`PALETTES`）、鏡頭（`camera`）
 - `js/festivals.js`：節日與時刻（農曆日期表列到 2036 年）
-- `js/engine.js`：WebGL 2 渲染（星體、煙霧受光、水面倒影）
-- `js/audio.js`：128 BPM 配樂與音爆合成
+- `js/engine.js`：WebGL 2 渲染（星體、煙霧受光、河面倒影）
+- `js/audio.js`：配樂與音爆合成
 - `js/clock.js`：以伺服器時間校正裝置時鐘
 
 ## 測試用網址參數

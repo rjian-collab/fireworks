@@ -2,12 +2,11 @@ import { Engine } from './engine.js';
 import { Sound } from './audio.js';
 import { clock, sync } from './clock.js';
 import { FESTIVALS, upcoming, taipei } from './festivals.js';
-import { ACTS, CUES, DURATION, IDLE_CUES, IDLE_LEN, PALETTES, ZERO, buildProgram, css } from './show.js';
+import { ACTS, CUES, DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, css, fade, swatches } from './show.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), H8 = 8 * 3600e3;
 const query = new URLSearchParams(location.search);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const first = p => Array.isArray(p[0]) ? p[0] : p;
 
 let engine;
 try { engine = new Engine($('sky')); }
@@ -18,7 +17,7 @@ function program(id) {
   if (!programs[id]) { const p = buildProgram(PALETTES[id]); programs[id] = { p, gpu: engine?.load(p) }; }
   return programs[id];
 }
-const idle = (() => { const p = buildProgram(PALETTES.newyear, IDLE_CUES, IDLE_LEN); return engine?.load(p); })();
+const idle = engine?.load(buildIdle(PALETTES.newyear));
 
 /* ---------- 狀態：wait 倒數、live 準時施放、rehearse 預演 ---------- */
 let mode = 'wait', next = upcoming(clock.now()), item = next[0], picked = null;
@@ -49,18 +48,17 @@ async function toggleSound(on) {
 }
 
 /* ---------- 時間軸：斜線起點是點火、終點是爆點 ---------- */
-const TH = 78, GROUND = 74, y = h => GROUND - h / 270 * 66;
+const TH = 78, GROUND = 74, y = h => GROUND - 66 * Math.sqrt(h / 600);
 function drawTrack() {
   const pal = PALETTES[showing().f.palette], svg = $('lifts');
   svg.setAttribute('viewBox', `0 0 600 ${TH}`);
-  let s = `<path d="M0 ${GROUND}H600" stroke="#7d659f" vector-effect="non-scaling-stroke"/>`;
+  let s = `<path d="M0 ${GROUND}H600" stroke="#5b6480" vector-effect="non-scaling-stroke"/>`;
   for (const c of CUES) {
-    const col = css(first(pal[c.color]));
-    if (c.times) for (const t of c.times) s += `<path d="M${t * 10} ${GROUND}V${y(c.h)}" stroke="${col}" stroke-width="2" opacity=".85" vector-effect="non-scaling-stroke"/>`;
-    else {
-      s += `<path d="M${c.cue * 10} ${GROUND}Q${(c.cue + (c.peak - c.cue) * .45) * 10} ${y(c.h)} ${c.peak * 10} ${y(c.h)}" fill="none" stroke="${col}" stroke-width="1.5" opacity=".8" vector-effect="non-scaling-stroke"/>`;
-      s += `<path d="M${c.peak * 10} ${y(c.h)}h.01" stroke="${col}" stroke-width="${3 + c.size}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-    }
+    if (!c.color) continue;
+    const col = css(c.color(pal)), line = (d, w, o) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    for (const t of c.ticks ?? []) s += line(`M${t * 10} ${GROUND}V${y(c.th)}`, 1.5, .6);
+    for (const [a, b, h] of c.arcs ?? []) s += line(`M${a * 10} ${GROUND}Q${(a + (b - a) * .4) * 10} ${y(h)} ${b * 10} ${y(h)}`, 1.5, .75) + line(`M${b * 10} ${y(h)}h.01`, 3 + h / 50, 1);
+    if (c.span) s += line(`M${c.span[0] * 10} ${y(c.span[2])}H${c.span[1] * 10}`, 5, 1);
   }
   svg.innerHTML = s;
 }
@@ -71,7 +69,7 @@ function drawList() {
   const now = clock.now(), today = Math.floor((now + H8) / 864e5);
   $('list').innerHTML = next.map((n, i) => {
     const p = parts(n.at), days = Math.floor((n.at + H8) / 864e5) - today, pal = PALETTES[n.f.palette];
-    const dots = [pal.zero, pal.hero, pal.crown].map(q => `<i style="background:${css(first(q))}"></i>`).join('');
+    const dots = swatches(pal).map(q => `<i style="background:${css(q)}"></i>`).join('');
     return `<li><b>${p.y}.${pad(p.m)}.${pad(p.d)}<small>${pad(p.h)}:${pad(p.i)}</small></b><span class="n">${n.f.name}</span><span class="d">${dots}${n.f.note(n.y)}，${days < 1 ? '今天' : `還有 ${days} 天`}</span><button type="button" data-i="${i}" aria-label="預演${n.f.name}煙火">預演</button></li>`;
   }).join('');
 }
@@ -79,11 +77,7 @@ $('list').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || mode === 'live') return;
   rehearse(next[b.dataset.i]); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
 });
-const sec = t => `00:${t.toFixed(1).padStart(4, '0')}`;
-$('rows').innerHTML = CUES.map((c, i) => {
-  const last = c.times?.at(-1), n = c.times ? c.times.length : c.angles.length;
-  return `<tr><td>${CUES[i - 1]?.act === c.act ? '' : ACTS[c.act].name}</td><td class="t">${sec(c.cue)}${last ? `–${sec(last)}` : ''}</td><td class="t">${last ? '即時' : sec(c.peak)}</td><td><i style="background:${css(first(PALETTES.newyear[c.color]))}"></i>${c.size ? c.size + ' 吋' : ''}${c.name}</td><td>${n} 發</td><td>${c.where}</td><td>${c.h} m</td></tr>`;
-}).join('');
+$('rows').innerHTML = CUES.map((c, i) => `<tr><td>${CUES[i - 1]?.act === c.act ? '' : ACTS[c.act].name}</td><td class="t">${c.cue}</td><td class="t">${c.peak}</td><td>${c.color ? `<i style="background:${css(c.color(PALETTES.newyear))}"></i>` : ''}${c.name}</td><td>${c.qty}</td><td>${c.where}</td><td>${c.h}</td></tr>`).join('');
 
 /* ---------- 操作 ---------- */
 $('play').onclick = () => {
@@ -118,7 +112,7 @@ function drawSync() {
 }
 
 /* ---------- 主迴圈 ---------- */
-let visible = true, wake = null;
+let shown = 1, lamp = 1, visible = true, wake = null;
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(stage);
 
 function step(ts) {
@@ -134,7 +128,7 @@ function step(ts) {
     if (ten !== lastTen) { lastTen = ten; const el = $('ten'); el.classList.remove('beat'); if (ten) { el.textContent = ten; void el.offsetWidth; el.classList.add('beat'); } if (mode === 'live') document.title = ten ? String(ten) : it.f.title(it.y); }
     const big = it.f.big(it.y);
     setText($('zeroBig'), big); $('zeroBig').className = /^\d+$/.test(big) ? '' : 'word'; setText($('zeroSub'), it.f.sub(it.y));
-    $('zero').classList.toggle('show', pos >= ZERO && pos < ZERO + 3.4);
+    $('zero').classList.toggle('show', pos >= ZERO && pos < ZERO + 4.2);
   }
   stage.classList.toggle('quiet', mode !== 'wait' && (mode === 'live' || playing) && ts - lastMove > 2600);
   $('head').style.left = `${pos / DURATION * 100}%`; $('head').hidden = mode === 'wait';
@@ -146,11 +140,22 @@ function step(ts) {
   if (running) sound.update(program(showing().f.palette).p, pos);
   if (engine && visible) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
-    if (mode === 'wait') engine.render(calm.matches ? null : idle, (now / 1000) % IDLE_LEN, { ...o, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
-    else engine.render(program(showing().f.palette).gpu, pos, o);
+    shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
+    if (mode === 'wait') engine.render(calm.matches ? null : idle, (now / 1000) % IDLE_LEN, { ...o, cam: camera(0), lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
+    else { const f = fade(pos); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam: camera(pos), lamp, fade: f }); shown = f; }
   }
 }
-function loop(ts) { step(ts); requestAnimationFrame(loop); }
+// 裝置跟不上時逐級降低繪圖解析度，維持流暢
+let slow = 0, seen = 0, lastTs = 0;
+function pace(ts) {
+  const d = ts - lastTs; lastTs = ts;
+  if (!engine || !visible || d > 250) { slow = seen = 0; return; }
+  seen++; if (d > 26) slow++;
+  if (seen < 90) return;
+  if (slow > 45 && (engine.quality ?? 1) > .5) { engine.quality = (engine.quality ?? 1) * .82; engine.resize(); }
+  slow = seen = 0;
+}
+function loop(ts) { pace(ts); step(ts); requestAnimationFrame(loop); }
 // 分頁在背景時 rAF 會停；用計時器維持狀態、標題與聲音
 setInterval(() => { if (document.hidden) step(performance.now()); }, 500);
 setInterval(async () => { // 開演前後 10 分鐘內避免螢幕休眠
