@@ -1,7 +1,7 @@
 // 背景音樂：以 YouTube 官方嵌入播放器串流，不下載、不轉存音檔。
 // 依 YouTube 規定，播放時播放器必須看得到，且不小於 200 × 200 像素。
 export const TRACK = {
-  id: '-tKVN2mAKRI', start: 0, volume: 75,          // start：節目第 0 秒對應到影片的第幾秒
+  id: '-tKVN2mAKRI', start: 0, preview: 23.2, volume: 75, // start：節目第 0 秒對應到影片的第幾秒；preview：預告從第幾秒播（主歌，不含副歌）
   title: 'DAOKO × 米津玄師「打上花火」', channel: 'daoko_jp', url: 'https://www.youtube.com/watch?v=-tKVN2mAKRI',
 };
 let api;

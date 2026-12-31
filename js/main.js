@@ -82,9 +82,9 @@ function step(ts) {
   }
   stage.classList.toggle('quiet', mode !== 'wait' && (mode === 'live' || playing) && ts - lastMove > 2600);
   const running = mode === 'live' || (mode === 'rehearse' && playing);
-  stage.classList.toggle('music', sound.on && music.ready && mode === 'live');
+  stage.classList.toggle('music', sound.on && music.ready && running);
   sound.withScore = mode === 'live' && !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
-  if (running) { sound.update(program(showing().f.palette).p, pos, cut?.rate); if (sound.on && mode === 'live') music.update(pos, ts); } else music.stop();
+  if (running) { sound.update(program(showing().f.palette).p, pos, cut?.rate); if (sound.on) music.update(cut ? TRACK.preview + clip : pos, ts); } else music.stop();
   if (engine && visible) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
     shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
