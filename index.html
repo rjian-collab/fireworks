@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>準時煙火</title>
+<meta name="description" content="依台灣標準時間，在跨年、農曆新年、元宵、七夕、中秋、國慶與聖誕節準時施放的 60 秒虛擬煙火。">
+<meta name="theme-color" content="#0c0618">
+<meta property="og:title" content="準時煙火">
+<meta property="og:description" content="打開網頁等零點，60 秒虛擬煙火依台灣標準時間準時施放。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23170b2b'/%3E%3Cg stroke='%23f0b35e' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M16 5v7M16 20v7M5 16h7M20 16h7M8.2 8.2l4.9 4.9M18.9 18.9l4.9 4.9M23.8 8.2l-4.9 4.9M13.1 18.9l-4.9 4.9'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&family=Sofia+Sans+Extra+Condensed:wght@300;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<section class="stage" id="stage" aria-label="煙火">
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <header class="wait" id="wait">
+    <h1 id="title">準時煙火</h1>
+    <p class="count" id="count" role="timer">--</p>
+    <p class="when" id="when"></p>
+    <p class="sync" id="sync">正在校正標準時間</p>
+  </header>
+
+  <p class="ten" id="ten" aria-hidden="true"></p>
+  <div class="zero" id="zero" aria-live="polite"><strong id="zeroBig"></strong><span id="zeroSub"></span></div>
+  <p class="fail" id="fail" hidden></p>
+
+  <div class="deck" id="deck">
+    <div class="buttons">
+      <button id="play" class="main" type="button">預演這場煙火</button>
+      <button id="back" type="button" hidden>回到倒數</button>
+      <button id="sound" type="button" aria-pressed="false">開啟聲音</button>
+      <button id="full" type="button">全螢幕</button>
+      <details class="tune"><summary>風與煙</summary>
+        <div>
+          <label>風速 <output id="windOut">2.0 m/s</output><input id="wind" type="range" min="-6" max="6" step="0.5" value="2"></label>
+          <label>煙霧濃度 <output id="smokeOut">中</output><input id="smoke" type="range" min="0" max="2" step="0.1" value="1"></label>
+        </div>
+      </details>
+      <p class="clock" id="clock"></p>
+    </div>
+    <div class="track" id="track">
+      <svg id="lifts" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <i id="head"></i>
+      <input id="seek" type="range" min="0" max="60" step="0.05" value="0" aria-label="節目時間軸（秒）">
+      <ol id="acts"></ol>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="dates">
+  <h2>接下來的施放時刻</h2>
+  <p>時刻皆為台灣標準時間（UTC+8）。節目在零點前 10 秒開始倒數；晚到的人會直接接上當下的進度。</p>
+  <ul id="list"></ul>
+</section>
+
+<section class="sheet" id="cues">
+  <h2>60 秒點火時序</h2>
+  <p>高空彈從點火到炸開要 3 到 6 秒，所以每一發都提前點火，讓爆點落在該落的那一秒。時間軸上的斜線就是升空過程。</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="點火時序表"><table>
+    <thead><tr><th>幕次</th><th>點火</th><th>爆點</th><th>彈種</th><th>數量</th><th>角度</th><th>層高</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <p class="foot">這是瀏覽器即時運算的虛擬煙火，畫面含閃光。系統若設定「減少動態效果」，爆閃會自動減弱。</p>
+</section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
