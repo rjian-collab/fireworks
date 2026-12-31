@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>準時煙火</title>
-<meta name="claude:search" content="依台灣標準時間倒數，在跨年、農曆新年、元宵、七夕、中秋、國慶與聖誕節自動施放的虛擬煙火秀。可以預演、拖拉時間軸、開關聲音、調整風速與煙霧。畫面是夜間河岸，日本長岡風格的和火煙火與河面倒影。New Year fireworks countdown simulator.">
+<meta name="claude:search" content="依台灣標準時間倒數，在跨年、農曆新年、元宵、七夕、中秋、國慶與聖誕節自動施放的虛擬煙火秀。可以預演與全螢幕觀賞。畫面是夜間河岸，日本長岡風格的和火煙火與河面倒影。New Year fireworks countdown simulator.">
 <meta name="description" content="依台灣標準時間，在跨年、農曆新年、元宵、七夕、中秋、國慶與聖誕節準時施放的虛擬煙火。">
 <meta name="theme-color" content="#05060d">
 <meta property="og:title" content="準時煙火">
@@ -20,56 +20,20 @@
 <section class="stage" id="stage" aria-label="煙火">
   <canvas id="sky" aria-hidden="true"></canvas>
 
-  <header class="wait" id="wait">
-    <h1 id="title">準時煙火</h1>
-    <p class="count" id="count" role="timer">--</p>
-    <p class="when" id="when"></p>
-    <p class="sync" id="sync">正在校正標準時間</p>
-  </header>
+  <p class="count" id="count" role="timer" aria-label="倒數"></p>
 
   <p class="ten" id="ten" aria-hidden="true"></p>
-  <div class="zero" id="zero" aria-live="polite"><strong id="zeroBig"></strong><span id="zeroSub"></span></div>
   <aside class="player" aria-label="背景音樂"><div class="video"><div id="yt"></div></div><p>音樂：<a class="song" target="_blank" rel="noopener"></a></p></aside>
   <p class="fail" id="fail" hidden></p>
 
-  <div class="deck" id="deck">
-    <div class="buttons">
-      <button id="play" class="main" type="button">預演這場煙火</button>
-      <button id="back" type="button" hidden>回到倒數</button>
-      <button id="sound" type="button" aria-pressed="false">開啟聲音</button>
-      <button id="full" type="button">全螢幕</button>
-      <details class="tune"><summary>風與煙</summary>
-        <div>
-          <label>風速 <output id="windOut">2.0 m/s</output><input id="wind" type="range" min="-6" max="6" step="0.5" value="2"></label>
-          <label>煙霧濃度 <output id="smokeOut">中</output><input id="smoke" type="range" min="0" max="2" step="0.1" value="1"></label>
-        </div>
-      </details>
-      <p class="clock" id="clock"></p>
-    </div>
-    <div class="track" id="track">
-      <svg id="lifts" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <i id="head"></i>
-      <input id="seek" type="range" min="0" max="60" step="0.05" value="0" aria-label="節目時間軸（秒）">
-      <ol id="acts"></ol>
-    </div>
+  <div class="deck">
+    <button id="play" type="button" aria-label="Preview">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M8 5.2v13.6L19 12z"/><path class="on" d="M7 7h10v10H7z"/></svg>
+    </button>
+    <button id="full" type="button" aria-label="Full screen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off line" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="on line" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+    </button>
   </div>
-</section>
-
-<section class="sheet" id="dates">
-  <h2>接下來的施放時刻</h2>
-  <p>時刻皆為台灣標準時間（UTC+8）。整場約 4 分 43 秒，在零點前 63 秒開演，讓副歌第一拍落在零點；晚到的人會直接接上當下的進度。</p>
-  <ul id="list"></ul>
-</section>
-
-<section class="sheet" id="cues">
-  <h2>全場點火時序</h2>
-  <p>大玉從點火到綻放要 4.5 到 9.5 秒，所以每一發都提前點火。壓軸的正三尺玉在 4:21.1 升空，4:30.6 樂團收尾時才在 600 公尺高空打開。時間軸上的弧線就是升空過程。</p>
-  <div class="scroll" tabindex="0" role="region" aria-label="點火時序表"><table>
-    <thead><tr><th>幕次</th><th>點火</th><th>爆點或結束</th><th>彈種</th><th>數量</th><th>角度</th><th>層高</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table></div>
-  <p class="foot">背景音樂是 <a class="song" target="_blank" rel="noopener"></a>，來源為 YouTube 頻道 daoko_jp 的官方影片，以 YouTube 播放器嵌入播放，著作權屬原權利人。本站是個人非營利作品，與創作者無關。</p>
-  <p class="foot">這是瀏覽器即時運算的虛擬煙火，畫面含閃光。系統若設定「減少動態效果」，爆閃會自動減弱。</p>
 </section>
 </main>
 <script type="module" src="js/main.js"></script>
