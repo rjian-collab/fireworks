@@ -19,6 +19,7 @@
 ## 修改
 
 - `js/show.js`：編排本體（`buildProgram`）、配色（`PALETTES`）、鏡頭（`camera`）
+- `js/drones.js`：無人機點陣倒數，以及跨年場最後一段的台灣與祝福字樣（海岸線取自公眾領域的 Natural Earth）
 - `js/show.js` 的 `TRAILER`：預演按鈕播放的加速預告片段；完整節目只在準點播出
 - `js/festivals.js`：節日與時刻（農曆日期表列到 2036 年）
 - `js/engine.js`：WebGL 2 渲染（星體、煙霧受光、河面倒影）

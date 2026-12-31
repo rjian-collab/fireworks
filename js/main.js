@@ -3,6 +3,7 @@ import { Sound } from './audio.js';
 import { Music, TRACK } from './music.js';
 import { clock, sync } from './clock.js';
 import { FESTIVALS, upcoming } from './festivals.js';
+import { Drones } from './drones.js';
 import { DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, fade, trailer } from './show.js';
 
 const $ = id => document.getElementById(id), stage = $('stage');
@@ -13,7 +14,7 @@ let engine;
 try { engine = new Engine($('sky')); }
 catch (e) { console.error(e); $('fail').hidden = false; $('fail').textContent = '這個瀏覽器沒有開啟 WebGL 2，煙火無法顯示。請改用最新版的 Chrome、Edge、Safari 或 Firefox，或在設定中開啟硬體加速。'; }
 
-const sound = new Sound(), music = new Music($('yt')), programs = {};
+const drones = new Drones(), sound = new Sound(), music = new Music($('yt')), programs = {};
 function program(id) {
   if (!programs[id]) { const p = buildProgram(PALETTES[id]); programs[id] = { p, gpu: engine?.load(p) }; }
   return programs[id];
@@ -22,7 +23,7 @@ const idle = engine?.load(buildIdle(PALETTES.newyear));
 
 /* ---------- 狀態：wait 倒數、live 準時施放、rehearse 加速預告（完整節目只在準點播出） ---------- */
 let mode = 'wait', next = upcoming(clock.now()), item = next[0], picked = null;
-let pos = 0, clip = 0, cut = null, playing = false, prev = performance.now(), lastMove = 0, lastTen = null;
+let pos = 0, clip = 0, cut = null, playing = false, prev = performance.now(), lastMove = 0;
 const wind = 2, smoke = 1;
 
 const pad = n => String(n).padStart(2, '0');
@@ -31,13 +32,13 @@ const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
 
 const hush = () => { sound.reset(); music.stop(); };
 function setMode(m) {
-  mode = m; hush(); lastTen = null;
+  mode = m; hush();
   stage.classList.toggle('playing', m !== 'wait');
   $('play').hidden = m === 'live';
   $('play').classList.toggle('active', m === 'rehearse');
   $('play').setAttribute('aria-label', m === 'rehearse' ? 'Stop preview' : 'Preview');
   if (m !== 'rehearse') cut = null;
-  if (m === 'wait') { pos = 0; playing = false; $('ten').classList.remove('beat', 'soft'); $('ten').textContent = ''; }
+  if (m === 'wait') { pos = 0; playing = false; }
 }
 function preview(it) { picked = it; clip = 0; cut = trailer(0); pos = cut.pos; playing = true; lastMove = performance.now(); setMode('rehearse'); }
 
@@ -56,11 +57,14 @@ document.addEventListener('fullscreenchange', () => { const on = !!document.full
 for (const ev of ['pointermove', 'pointerdown', 'keydown']) addEventListener(ev, () => { lastMove = performance.now(); }, { passive: true });
 addEventListener('resize', () => engine?.resize());
 
-/* ---------- 倒數文字 ---------- */
+/* ---------- 倒數：天上是無人機點陣，#count 留給螢幕報讀軟體；沒有 WebGL 時才顯示 ---------- */
+$('count').classList.toggle('sr', !!engine);
+let label = '';
 function drawWait(now) {
   const left = Math.max(0, Math.ceil((item.at - now) / 1000)), d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
   const el = $('count'); el.classList.toggle('days', d > 0);
   const html = d ? `${d}<small>天</small>${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  label = `${d ? d + '天 ' : ''}${pad(h)}:${pad(m)}:${pad(s)}`;
   if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; document.title = `${d ? d + ' 天 ' : ''}${pad(h)}:${pad(m)}:${pad(s)}，${item.f.title(item.y)}`; }
 }
 
@@ -77,8 +81,8 @@ function step(ts) {
   else if (mode === 'rehearse' && playing) { clip += dt; const c = trailer(clip); if (!c) setMode('wait'); else { if (c.i !== cut.i) sound.reset(); cut = c; pos = c.pos; } }
   if (mode === 'wait') drawWait(now);
   else {
-    const it = showing(), k = Math.ceil(ZERO - pos - .001), ten = mode === 'live' && pos < ZERO && k >= 1 ? k : null;
-    if (ten !== lastTen) { lastTen = ten; const el = $('ten'); el.classList.remove('beat'); el.classList.toggle('soft', ten > 10); if (ten > 10) el.textContent = `0${Math.floor(ten / 60)}:${pad(ten % 60)}`; else if (ten) { el.textContent = ten; void el.offsetWidth; el.classList.add('beat'); } if (mode === 'live') document.title = ten ? el.textContent : it.f.title(it.y); }
+    const k = Math.ceil(ZERO - pos - .001); label = mode === 'live' && k >= 1 ? k > 10 ? `00:${pad(Math.floor(k / 60))}:${pad(k % 60)}` : String(k) : '';
+    if (mode === 'live') { const title = label || item.f.title(item.y); if (document.title !== title) document.title = title; }
   }
   stage.classList.toggle('quiet', mode !== 'wait' && (mode === 'live' || playing) && ts - lastMove > 2600);
   const running = mode === 'live' || (mode === 'rehearse' && playing);
@@ -88,8 +92,10 @@ function step(ts) {
   if (engine && visible) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
     shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
-    if (mode === 'wait') engine.render(calm.matches ? null : idle, (now / 1000) % IDLE_LEN, { ...o, cam: camera(0), lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
-    else { const f = fade(pos) * (cut?.dip ?? 1); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam: camera(pos), lamp, fade: f }); shown = f; }
+    const last = mode !== 'wait' && showing().f.id === 'newyear', cam = camera(mode === 'wait' ? 0 : pos, last), view = engine.view(cam);
+    o.drones = last && pos > ZERO + 5 ? drones.final(pos, view) : drones.count(label, ts / 1000, view, o);
+    if (mode === 'wait') engine.render(calm.matches ? null : idle, (now / 1000) % IDLE_LEN, { ...o, cam, lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
+    else { const f = fade(pos) * (cut?.dip ?? 1); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam, lamp, fade: f }); shown = f; }
   }
 }
 // 裝置跟不上時逐級降低繪圖解析度，維持流暢

@@ -1,7 +1,7 @@
 // 整場編排，長度跟著背景音樂走。時間單位為秒（等於影片秒數），距離為公尺。
 export const DURATION = 283;
 export const ZERO = 63.2;          // 節日零點 = 第一段副歌的第一拍
-const FINAL = 270.6;               // 樂團收尾的一刻，正三尺玉綻放
+export const FINAL = 270.6;               // 樂團收尾的一刻，正三尺玉綻放
 const BAR = 2.5;                   // 96 BPM，一小節
 
 // 和火配色（線性 RGB）。以松炭、桐炭的暖橘金為底，彩色刻意壓低飽和。
@@ -42,8 +42,9 @@ export const ACTS = [
   { name: '鳳凰展翼', from: 140.7 }, { name: '間', from: 182, short: true }, { name: '千輪再起', from: 210.6 }, { name: '正三尺玉', from: 261 },
 ].map((a, i, l) => ({ ...a, to: l[i + 1]?.from ?? DURATION }));
 
-// 鏡頭：平時收 500 m 高的天空；留白時緩緩後退，容納 600 m 高、650 m 寬的三尺玉
-export function camera(t) {
+// 鏡頭：跨年場尾聲由無人機壓軸，不必後退。其他節日：平時收 500 m 高的天空；留白時緩緩後退，容納 600 m 高、650 m 寬的三尺玉
+export function camera(t, drones = false) {
+  if (drones) { const x = Math.min(1, Math.max(0, (t - FINAL + 12) / 5)); return { sky: 535, half: 330 + 90 * x * x * (3 - 2 * x) }; }
   const x = Math.min(1, Math.max(0, (t - FINAL + 7) / 6.4)), k = x * x * x * (x * (6 * x - 15) + 10);
   return { sky: 535 + 435 * k, half: 330 + 90 * k };
 }
@@ -211,6 +212,18 @@ export function buildProgram(P) {
     log(n0, null, 35, '黃金尼加拉瀑布', '500 m 寬', '中央', P.gold, n0 + 3);
   };
 
+  const pair = t => { // 跨年場尾聲：無人機台灣兩側的最後兩發
+    for (const x of [-345, 345]) {
+      const p = [x, 335, 0]; lift(x, x, 335, t - 6, 6, { w: 1.7, i: .7, trail: 1.5, n: 5, flowers: [t - 3.6, t - 2.4, t - 1.2], thump: .9 });
+      flash(p, t, C.pale, 60, .55);
+      kamuro(p, t, { n: 420, R: 165, life: 8.5, i: .55, trail: 2.6, N: 64, vt: 22, size: 2.5, decay: 2 });
+      ball(p, t, { n: 230, R: 92, life: 5, c: P.heart[0], c2: P.ring[2][0], tc: 2, i: 1.05, trail: .4, N: 14, size: 2.7, ragged: .04 });
+      ball(p, t, { n: 110, R: 48, life: 5.4, c: P.heart[1], i: 1.1, trail: .15, N: 5, size: 2.6, strobe: 12, ragged: .05 });
+      puffs(p, t, 9, 90, 46, .26); say(t, 'giant', x, .8);
+    }
+    log(t - 6, t, 335, '尺玉 八重芯黃金錦冠', '2 發', '±345 m', P.heart[0]);
+  };
+
   /* ---- 編排：爆點對齊樂句 ---- */
   // 河岸序曲：前奏只有昇星，主歌一句一發
   for (const [t, x] of [[3, 0], [8, -160], [13, 160], [18, 0]]) tail(t, x);
@@ -233,7 +246,7 @@ export function buildProgram(P) {
   triple(210.6); starmine(210.6, 230.2); wave(213.4); peony(215.8); wave(218.4, 1); senrin(220.9); wave(223.3); wave(225.8, 1); phoenix(230.7);
   starmine(233.1, 260.4); wave(235.6); peony(238.1); wave(240.6, 1); senrin(243.1); wave(248.1); triple(250.6); wave(253.1, 1); wave(255.6); phoenix(258.1);
   // 清場，巨彈獨自升空
-  finale(FINAL);
+  P === PALETTES.newyear ? pair(FINAL) : finale(FINAL);
   return { ...K.done(DURATION), cues: cues.sort((a, b) => a.cue - b.cue) };
 }
 

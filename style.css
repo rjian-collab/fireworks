@@ -19,10 +19,7 @@ a:hover{color:var(--gold)}
 .count small{font:400 .22em/1 var(--text);letter-spacing:0;margin:0 .5em 0 .15em;color:var(--mist)}
 .stage.playing .count{opacity:0;visibility:hidden;transition:opacity .9s,visibility 0s .9s}
 
-.ten{position:absolute;left:0;right:0;top:65%;text-align:center;font:300 min(17vh,40vw)/.95 var(--num);color:var(--ice);opacity:0;pointer-events:none}
-.ten.soft{opacity:.5;font-size:min(8vh,18vw)}
-.ten.beat{animation:beat 1s ease-out both}
-@keyframes beat{0%{opacity:0;transform:scale(1.1)}10%{opacity:.92;transform:none}60%{opacity:.6}100%{opacity:0}}
+.count.sr{width:1px;height:1px;overflow:hidden;clip-path:inset(50%);font-size:1px!important}
 .fail{position:absolute;inset:auto var(--pad) 45%;max-width:32em}
 
 .deck{position:absolute;left:var(--pad);bottom:max(24px,env(safe-area-inset-bottom));display:flex;gap:12px;transition:opacity .8s}
@@ -46,4 +43,3 @@ a:hover{color:var(--gold)}
 @media (max-width:480px){.player{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 62px)}}
 
 @media (max-height:480px) and (orientation:landscape){.count{font-size:64px}}
-@media (prefers-reduced-motion:reduce){.ten.beat{animation:none;opacity:.85}}

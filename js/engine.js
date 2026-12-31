@@ -14,7 +14,7 @@ vec4 project(vec3 p){
 const STAR_VS = `${HEAD}
 layout(location=0) in vec4 aO; layout(location=1) in vec4 aV; layout(location=2) in vec4 aT;
 layout(location=3) in vec4 aC; layout(location=4) in vec4 aD; layout(location=5) in vec4 aX;
-uniform float uT,uWind,uN,uH,uCalm; out vec3 vC;
+uniform float uT,uWind,uN,uH,uCalm,uI; out vec3 vC;
 ${PROJECT}
 float h(float n){return fract(sin(n*78.233)*43758.5453);}
 void main(){
@@ -43,11 +43,18 @@ void main(){
   bool fl=aX.y>20.; if(fl) b*=mix(1.,.25,uCalm);
   float px=aX.y*uH/(uLens.y*gl_Position.w)*(fl?1.:mix(1.,.55,u));
   float m=fl?px:max(px,1.6); b*=min(1.,px*px/(m*m)+.25*float(!fl));
-  gl_PointSize=min(m,1000.); vC=c*b+(u<.02&&!fl?vec3(.22)*b:vec3(0));
+  gl_PointSize=min(m,1000.); vC=(c*b+(u<.02&&!fl?vec3(.22)*b:vec3(0)))*uI;
 }`;
 const STAR_FS = `${HEAD}
 in vec3 vC; out vec4 o;
 void main(){vec2 d=gl_PointCoord*2.-1.;float r=dot(d,d);if(r>1.)discard;float a=exp(-r*3.2)*(1.-r);o=vec4(vC*a*2.7,1.);}`;
+
+const DRONE_VS = `${HEAD}
+layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; uniform float uH; out vec3 vC; ${PROJECT}
+void main(){
+  gl_Position=project(aP.xyz); float px=aP.w*uH/(uLens.y*gl_Position.w), m=max(px,1.8);
+  gl_PointSize=m; vC=aC.rgb*aC.w*min(1.,px*px/(m*m)+.3);
+}`;
 
 const SMOKE_VS = `${HEAD}
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aS;
@@ -132,8 +139,12 @@ export class Engine {
     if (!gl) throw new Error('webgl2');
     this.canvas = canvas;
     this.hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    this.p = { star: this.prog(STAR_VS, STAR_FS), smoke: this.prog(SMOKE_VS, SMOKE_FS), down: this.prog(QUAD_VS, DOWN_FS), up: this.prog(QUAD_VS, UP_FS), final: this.prog(QUAD_VS, FINAL_FS) };
+    this.p = { star: this.prog(STAR_VS, STAR_FS), drone: this.prog(DRONE_VS, STAR_FS), smoke: this.prog(SMOKE_VS, SMOKE_FS), down: this.prog(QUAD_VS, DOWN_FS), up: this.prog(QUAD_VS, UP_FS), final: this.prog(QUAD_VS, FINAL_FS) };
     this.empty = gl.createVertexArray();
+    this.swarm = gl.createVertexArray(); this.swarmBuf = gl.createBuffer();
+    gl.bindVertexArray(this.swarm); gl.bindBuffer(gl.ARRAY_BUFFER, this.swarmBuf);
+    for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); }
+    gl.bindVertexArray(null);
     this.city = gl.createTexture();
     this.targets = [];
     this.resize();
@@ -234,15 +245,23 @@ export class Engine {
     blend ? gl.enable(gl.BLEND) : gl.disable(gl.BLEND);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+  view(cam) { // 鏡頭距離，以及爆點平面上看得到的半寬與高度（公尺）
+    const sky = 2 * (1 - HZ) * LENS, dist = Math.max(cam.sky / sky, cam.half / (LENS * this.aspect));
+    return { dist, half: dist * LENS * this.aspect, sky: dist * sky };
+  }
   render(show, t, o) {
-    const { gl, p } = this, sky = 2 * (1 - HZ);
-    const dist = Math.max(o.cam.sky / (sky * LENS), o.cam.half / (LENS * this.aspect));
+    const { gl, p } = this, { dist } = this.view(o.cam);
     const common = q => { gl.useProgram(q.p); gl.uniform1f(q.u.uT, t); gl.uniform1f(q.u.uWind, o.wind); gl.uniform2f(q.u.uCam, EYE, dist); gl.uniform2f(q.u.uLens, ...this.lens); };
     gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.BLEND); gl.clearColor(0, 0, 0, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.fb); gl.viewport(0, 0, this.w, this.h); gl.clear(gl.COLOR_BUFFER_BIT);
     if (show) {
-      common(p.star); gl.uniform1f(p.star.u.uH, this.h * .5); gl.uniform1f(p.star.u.uCalm, o.calm ? 1 : 0);
+      common(p.star); gl.uniform1f(p.star.u.uH, this.h * .5); gl.uniform1f(p.star.u.uCalm, o.calm ? 1 : 0); gl.uniform1f(p.star.u.uI, o.gain ?? 1);
       for (const e of show.fx) if (t >= e.t0 && t <= e.t1) { gl.uniform1f(p.star.u.uN, e.N); gl.bindVertexArray(e.vao); gl.drawArraysInstanced(gl.POINTS, 0, e.N, e.n); }
+    }
+    if (o.drones?.n) {
+      common(p.drone); gl.uniform1f(p.drone.u.uH, this.h * .5); gl.bindVertexArray(this.swarm);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.swarmBuf); gl.bufferData(gl.ARRAY_BUFFER, o.drones.buf.subarray(0, o.drones.n * 8), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.POINTS, 0, o.drones.n);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.smokeT.fb); gl.viewport(0, 0, this.smokeT.w, this.smokeT.h); gl.clear(gl.COLOR_BUFFER_BIT);
     if (show && o.smoke > 0) { common(p.smoke); gl.uniform1f(p.smoke.u.uH, this.smokeT.h * .5); gl.bindVertexArray(show.smoke); gl.drawArrays(gl.POINTS, 0, show.smokeN); }
@@ -257,7 +276,7 @@ export class Engine {
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h);
     const f = p.final; gl.useProgram(f.p);
     [['uScene', this.scene.tex], ['uBloom', this.ups[0].tex], ['uWide', this.wide.tex], ['uSmokeT', this.smokeT.tex], ['uCity', this.city]].forEach(([n, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(f.u[n], i); });
-    gl.uniform1f(f.u.uHz, this.hz); gl.uniform1f(f.u.uTime, o.time % 1000); gl.uniform1f(f.u.uSmoke, o.smoke); gl.uniform1f(f.u.uGain, o.gain ?? 1); gl.uniform1f(f.u.uAspect, this.aspect); gl.uniform1f(f.u.uLamp, o.lamp ?? 1); gl.uniform1f(f.u.uFade, o.fade ?? 1);
+    gl.uniform1f(f.u.uHz, this.hz); gl.uniform1f(f.u.uTime, o.time % 1000); gl.uniform1f(f.u.uSmoke, o.smoke); gl.uniform1f(f.u.uGain, 1); gl.uniform1f(f.u.uAspect, this.aspect); gl.uniform1f(f.u.uLamp, o.lamp ?? 1); gl.uniform1f(f.u.uFade, o.fade ?? 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
   }
 }
