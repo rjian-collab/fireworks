@@ -26,7 +26,7 @@ export const FESTIVALS = [
 ];
 
 // 從 now 起，每個節日最近的一場（節目進行中的也算）
-export function upcoming(now, tail = 50e3) {
+export function upcoming(now, tail = 219.8e3) {
   const y0 = new Date(now + H8).getUTCFullYear(), list = [];
   for (const f of FESTIVALS) for (const y of [y0, y0 + 1]) {
     const at = f.at(y);

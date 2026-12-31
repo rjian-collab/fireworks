@@ -22,6 +22,7 @@ button,input,summary{font:inherit;color:inherit}
 .sync{color:var(--mist);font-size:15px;max-width:26em}
 
 .ten{position:absolute;left:0;right:0;top:65%;text-align:center;font:300 min(17vh,40vw)/.95 var(--num);color:var(--ice);opacity:0;pointer-events:none}
+.ten.soft{opacity:.5;font-size:min(8vh,18vw)}
 .ten.beat{animation:beat 1s ease-out both}
 @keyframes beat{0%{opacity:0;transform:scale(1.1)}10%{opacity:.92;transform:none}60%{opacity:.6}100%{opacity:0}}
 .zero{position:absolute;left:0;right:0;top:64.5%;text-align:center;opacity:0;pointer-events:none;transition:opacity 1.2s}
@@ -64,8 +65,8 @@ button,input,summary{font:inherit;color:inherit}
 .sheet h2{font-size:clamp(28px,3.6vw,46px);font-weight:400;line-height:1.25;margin-bottom:12px}
 .sheet>p{color:var(--mist);max-width:38em}
 #list{list-style:none;padding:0;margin-top:30px}
-#list li{display:grid;grid-template-columns:minmax(150px,1.1fr) 1.5fr 2fr auto;gap:6px 26px;align-items:center;padding:15px 0;border-top:1px solid #232a40}
-#list b{font:500 34px/1.1 var(--num);font-variant-numeric:tabular-nums}
+#list li{display:grid;grid-template-columns:max-content minmax(90px,1fr) minmax(0,2.4fr) auto;gap:6px 26px;align-items:center;padding:15px 0;border-top:1px solid #232a40}
+#list b{white-space:nowrap;min-width:190px;font:500 34px/1.1 var(--num);font-variant-numeric:tabular-nums}
 #list b small{font:400 16px var(--text);color:var(--mist);margin-left:.5em}
 #list .n{font-size:21px}
 #list .d{color:var(--mist);font-size:16px}
@@ -85,10 +86,17 @@ td i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:
   .clock{display:none}
   .buttons{gap:8px}.buttons button,.tune summary{padding:0 14px;font-size:16px}
   .tune>div{left:auto;right:0}
-  #acts{font-size:12px}#acts li{padding-left:3px}
+  #acts{font-size:12px}#acts li{padding-left:3px}#acts .short{color:transparent}
+  #acts li:not(.on){color:transparent}#acts li,#acts li.on{overflow:visible}#acts li.on{color:var(--gold)}#acts li:last-child{direction:rtl}
   #list li{grid-template-columns:1fr auto}
   #list .d{grid-column:1}#list button{grid-column:2;grid-row:1/4}
 }
 @media (max-height:480px) and (orientation:landscape){.stage{min-height:0}.count{font-size:64px}.track{height:74px}#lifts{height:48px}#seek{height:50px}#head{height:54px}#acts{top:50px}.sync{display:none}}
 @media (prefers-reduced-motion:reduce){.ten.beat{animation:none;opacity:.85}}
-@media (orientation:portrait){.ten,.zero{top:7%}}
+.player{position:absolute;right:var(--pad);top:clamp(16px,3vh,32px);width:240px;visibility:hidden;font-size:14px;line-height:1.5}
+.stage.music .player{visibility:visible}
+.video{height:200px;background:#000}
+.video iframe{display:block;width:100%;height:100%;border:0}
+.player p{margin-top:6px;color:var(--mist)}
+a{color:var(--ice);text-underline-offset:3px}a:hover{color:var(--gold)}
+@media (orientation:portrait){.player{width:200px}.stage.playing:not(.quiet) :is(.ten,.zero){opacity:0;animation:none}}

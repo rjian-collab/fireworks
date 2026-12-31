@@ -1,8 +1,9 @@
 import { Engine } from './engine.js';
 import { Sound } from './audio.js';
+import { Music, TRACK } from './music.js';
 import { clock, sync } from './clock.js';
 import { FESTIVALS, upcoming, taipei } from './festivals.js';
-import { ACTS, CUES, DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, css, fade, swatches } from './show.js';
+import { ACTS, DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, css, fade, swatches } from './show.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), H8 = 8 * 3600e3;
 const query = new URLSearchParams(location.search);
@@ -12,7 +13,7 @@ let engine;
 try { engine = new Engine($('sky')); }
 catch (e) { console.error(e); $('fail').hidden = false; $('fail').textContent = '這個瀏覽器沒有開啟 WebGL 2，煙火無法顯示。請改用最新版的 Chrome、Edge、Safari 或 Firefox，或在設定中開啟硬體加速。'; }
 
-const sound = new Sound(), programs = {};
+const sound = new Sound(), music = new Music($('yt')), programs = {};
 function program(id) {
   if (!programs[id]) { const p = buildProgram(PALETTES[id]); programs[id] = { p, gpu: engine?.load(p) }; }
   return programs[id];
@@ -29,13 +30,14 @@ const stamp = ms => { const p = parts(ms); return `${p.y} 年 ${p.m} 月 ${p.d} 
 const showing = () => mode === 'rehearse' ? picked : item;
 const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
 
+const hush = () => { sound.reset(); music.stop(); };
 function setMode(m) {
-  mode = m; sound.reset(); lastTen = null;
+  mode = m; hush(); lastTen = null;
   stage.classList.toggle('playing', m !== 'wait');
   $('back').hidden = m !== 'rehearse';
   $('seek').disabled = m === 'live';
   $('play').hidden = m === 'live';
-  if (m === 'wait') { setText($('play'), '預演這場煙火'); pos = 0; $('zero').classList.remove('show'); $('ten').classList.remove('beat'); drawTrack(); }
+  if (m === 'wait') { setText($('play'), '預演這場煙火'); pos = 0; $('zero').classList.remove('show'); $('ten').classList.remove('beat', 'soft'); drawTrack(); }
 }
 function rehearse(it, at = 0, run = true) {
   picked = it; pos = at; playing = run; lastMove = performance.now(); setMode('rehearse'); setText($('play'), run ? '暫停' : '繼續'); drawTrack();
@@ -43,6 +45,7 @@ function rehearse(it, at = 0, run = true) {
 }
 async function toggleSound(on) {
   soundAsked = true;
+  if (on) music.enable(); else music.stop();
   try { on ? await sound.enable() : sound.disable(); } catch { sound.on = false; }
   $('sound').setAttribute('aria-pressed', sound.on); setText($('sound'), sound.on ? '關閉聲音' : '開啟聲音');
 }
@@ -50,19 +53,19 @@ async function toggleSound(on) {
 /* ---------- 時間軸：斜線起點是點火、終點是爆點 ---------- */
 const TH = 78, GROUND = 74, y = h => GROUND - 66 * Math.sqrt(h / 600);
 function drawTrack() {
-  const pal = PALETTES[showing().f.palette], svg = $('lifts');
+  const { cues } = program(showing().f.palette).p, svg = $('lifts'), X = 600 / DURATION;
   svg.setAttribute('viewBox', `0 0 600 ${TH}`);
   let s = `<path d="M0 ${GROUND}H600" stroke="#5b6480" vector-effect="non-scaling-stroke"/>`;
-  for (const c of CUES) {
-    if (!c.color) continue;
-    const col = css(c.color(pal)), line = (d, w, o) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-    for (const t of c.ticks ?? []) s += line(`M${t * 10} ${GROUND}V${y(c.th)}`, 1.5, .6);
-    for (const [a, b, h] of c.arcs ?? []) s += line(`M${a * 10} ${GROUND}Q${(a + (b - a) * .4) * 10} ${y(h)} ${b * 10} ${y(h)}`, 1.5, .75) + line(`M${b * 10} ${y(h)}h.01`, 3 + h / 50, 1);
-    if (c.span) s += line(`M${c.span[0] * 10} ${y(c.span[2])}H${c.span[1] * 10}`, 5, 1);
+  for (const c of cues) {
+    const col = css(c.color), line = (d, w, o) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    if (c.peak) s += line(`M${c.cue * X} ${GROUND}Q${(c.cue + (c.peak - c.cue) * .4) * X} ${y(c.h)} ${c.peak * X} ${y(c.h)}`, 1.2, .7) + line(`M${c.peak * X} ${y(c.h)}h.01`, 3 + c.h / 60, 1);
+    else if (c.h > 60) s += line(`M${c.cue * X} ${GROUND - 6}H${c.to * X}`, 5, .55);
+    else for (let t = c.cue, d = c.qty === '10 發' ? 1 : c.cue < 20 ? 5 : 2.5; t <= c.to + .01; t += d) s += line(`M${t * X} ${GROUND}V${y(c.h)}`, 1.5, .7);
   }
   svg.innerHTML = s;
 }
-$('acts').innerHTML = ACTS.map(a => `<li style="flex:0 0 ${(a.to - a.from) / .6}%">${a.name}</li>`).join('');
+$('acts').innerHTML = ACTS.map(a => `<li${a.short ? ' class="short"' : ''} style="flex:0 0 ${(a.to - a.from) / DURATION * 100}%">${a.name}</li>`).join('');
+$('seek').max = DURATION;
 
 /* ---------- 節日清單與時序表 ---------- */
 function drawList() {
@@ -77,19 +80,26 @@ $('list').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || mode === 'live') return;
   rehearse(next[b.dataset.i]); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
 });
-$('rows').innerHTML = CUES.map((c, i) => `<tr><td>${CUES[i - 1]?.act === c.act ? '' : ACTS[c.act].name}</td><td class="t">${c.cue}</td><td class="t">${c.peak}</td><td>${c.color ? `<i style="background:${css(c.color(PALETTES.newyear))}"></i>` : ''}${c.name}</td><td>${c.qty}</td><td>${c.where}</td><td>${c.h}</td></tr>`).join('');
+const sec = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+function drawRows() {
+  let last;
+  $('rows').innerHTML = program('newyear').p.cues.map(c => {
+    const act = ACTS.findLast(a => (c.peak ?? c.cue) >= a.from - .01), head = act === last ? '' : act.name; last = act;
+    return `<tr><td>${head}</td><td class="t">${sec(c.cue)}</td><td class="t">${c.peak ? sec(c.peak) : `至 ${sec(c.to)}`}</td><td><i style="background:${css(c.color)}"></i>${c.name}</td><td>${c.qty}</td><td>${c.where}</td><td>${c.h} m</td></tr>`;
+  }).join('');
+}
 
 /* ---------- 操作 ---------- */
 $('play').onclick = () => {
   if (mode === 'wait') return rehearse(item);
   if (pos >= DURATION) pos = 0;
-  playing = !playing; sound.reset(); setText($('play'), playing ? '暫停' : '繼續');
+  playing = !playing; hush(); setText($('play'), playing ? '暫停' : '繼續');
 };
 $('back').onclick = () => { setMode('wait'); };
 $('sound').onclick = () => toggleSound(!sound.on);
 $('full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.().catch(() => {}); };
 if (!stage.requestFullscreen) $('full').hidden = true;
-$('seek').oninput = e => { if (mode === 'live') return; const v = +e.target.value; if (mode === 'wait') rehearse(item, v, false); pos = v; sound.reset(); };
+$('seek').oninput = e => { if (mode === 'live') return; const v = +e.target.value; if (mode === 'wait') rehearse(item, v, false); pos = v; hush(); };
 $('wind').oninput = e => { wind = +e.target.value; $('windOut').textContent = `${wind.toFixed(1)} m/s`; };
 $('smoke').oninput = e => { smoke = +e.target.value; $('smokeOut').textContent = smoke === 0 ? '無' : smoke < .7 ? '薄' : smoke < 1.4 ? '中' : '濃'; };
 for (const ev of ['pointermove', 'pointerdown', 'keydown']) addEventListener(ev, () => { lastMove = performance.now(); }, { passive: true });
@@ -102,7 +112,7 @@ function drawWait(now) {
   const html = d ? `${d}<small>天</small>${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
   if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; document.title = `${d ? d + ' 天 ' : ''}${pad(h)}:${pad(m)}:${pad(s)}，${item.f.title(item.y)}`; }
   setText($('title'), `距離${/^\d/.test(item.f.title(item.y)) ? ' ' : ''}${item.f.title(item.y)}`);
-  setText($('when'), `${stamp(item.at)} 準時施放`);
+  const o = parts(item.at - ZERO * 1000); setText($('when'), `${stamp(item.at)} 準時綻放，${pad(o.h)}:${pad(o.i)}:${pad(o.s)} 開演`);
 }
 function drawSync() {
   const o = clock.offset(), a = Math.abs(o) / 1000;
@@ -124,8 +134,8 @@ function step(ts) {
   else if (mode === 'rehearse' && playing) { pos += dt; if (pos >= DURATION) { pos = DURATION; playing = false; setText($('play'), '再放一次'); } }
   if (mode === 'wait') drawWait(now);
   else {
-    const it = showing(), k = Math.ceil(ZERO - pos), ten = pos < ZERO && k >= 1 && k <= 10 ? k : null;
-    if (ten !== lastTen) { lastTen = ten; const el = $('ten'); el.classList.remove('beat'); if (ten) { el.textContent = ten; void el.offsetWidth; el.classList.add('beat'); } if (mode === 'live') document.title = ten ? String(ten) : it.f.title(it.y); }
+    const it = showing(), k = Math.ceil(ZERO - pos - .001), ten = pos < ZERO && k >= 1 ? k : null;
+    if (ten !== lastTen) { lastTen = ten; const el = $('ten'); el.classList.remove('beat'); el.classList.toggle('soft', ten > 10); if (ten > 10) el.textContent = `0${Math.floor(ten / 60)}:${pad(ten % 60)}`; else if (ten) { el.textContent = ten; void el.offsetWidth; el.classList.add('beat'); } if (mode === 'live') document.title = ten ? el.textContent : it.f.title(it.y); }
     const big = it.f.big(it.y);
     setText($('zeroBig'), big); $('zeroBig').className = /^\d+$/.test(big) ? '' : 'word'; setText($('zeroSub'), it.f.sub(it.y));
     $('zero').classList.toggle('show', pos >= ZERO && pos < ZERO + 4.2);
@@ -137,7 +147,9 @@ function step(ts) {
   const c = parts(now); setText($('clock'), `${pad(c.h)}:${pad(c.i)}:${pad(c.s)}`);
 
   const running = mode === 'live' || (mode === 'rehearse' && playing);
-  if (running) sound.update(program(showing().f.palette).p, pos);
+  stage.classList.toggle('music', sound.on && music.ready && mode !== 'wait');
+  sound.withScore = !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
+  if (running) { sound.update(program(showing().f.palette).p, pos); if (sound.on) music.update(pos, ts); } else music.stop();
   if (engine && visible) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
     shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
@@ -164,11 +176,11 @@ setInterval(async () => { // 開演前後 10 分鐘內避免螢幕休眠
 }, 5000);
 
 async function resync() { await sync(); drawSync(); if (mode !== 'rehearse') { const n = upcoming(clock.now()); if (n[0].at !== item.at) { next = n; item = n[0]; drawTrack(); } } drawList(); }
-drawTrack(); drawList(); if (clock.simulated) drawSync();
+for (const a of document.querySelectorAll('.song')) { a.href = TRACK.url; a.textContent = TRACK.title; }
+drawTrack(); drawList(); drawRows(); if (clock.simulated) drawSync();
 requestAnimationFrame(loop); resync(); setInterval(resync, 6e5);
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (Date.now() - hiddenAt > 6e4) resync(); });
-setTimeout(() => program(item.f.palette), 1200); // 預先建好粒子，開演時不卡頓
 
 // 直接連到某場預演的某一秒：?show=newyear&t=50
 const want = FESTIVALS.find(f => f.id === query.get('show'));

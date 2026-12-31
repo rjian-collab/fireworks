@@ -1,15 +1,15 @@
 // 全部聲音即時合成：弦樂、定音鼓與煙火音爆。
-// 120 BPM，每拍 0.5 秒，所以 10、26、38、42、48 秒的段落點都落在拍上。
+// 沒有 YouTube 音樂時才播放的原創替代配樂：96 BPM，隨段落增減聲部。
 const LOOK = 1.2, DELAY = { lift: .15, comet: .15, pop: .45, crackle: .5, niagara: .2, giant: .9 }, FAR = .8;
 const f = n => 440 * 2 ** ((n - 69) / 12);
-const DM = [50, 57, 62, 65], BB = [46, 58, 62, 65], GM = [43, 55, 62, 70], A7 = [45, 57, 61, 64], F = [53, 57, 60, 65], CC = [48, 55, 60, 64], D = [50, 57, 62, 66];
+const DM = [50, 57, 62, 65], BB = [46, 58, 62, 65], GM = [43, 55, 62, 70], A7 = [45, 57, 61, 64], F = [53, 57, 60, 65], CC = [48, 55, 60, 64];
 
 export class Sound {
-  constructor() { this.on = false; this.cursor = null; }
+  constructor() { this.on = false; this.withScore = true; this.cursor = null; }
   async enable() {
     if (!this.ctx) {
       const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.master = c.createGain(); this.master.gain.value = .58;
+      this.master = c.createGain(); this.master.gain.value = .45;
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
       this.master.connect(comp).connect(c.destination);
       const n = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0);
@@ -38,7 +38,7 @@ export class Sound {
     this.vol = 1;
     for (const s of program.sounds) { const x = s.t + (DELAY[s.type] ?? FAR); if (x >= this.cursor && x < end) this.fire(s, at(x)); }
     this.vol = 2.4; // 配樂相對音爆的音量
-    for (const [x, fn] of this.score()) if (x >= this.cursor && x < end) fn(at(x));
+    if (this.withScore) for (const [x, fn] of this.score()) if (x >= this.cursor && x < end) fn(at(x));
     this.cursor = end;
   }
   env(at, peak, a, d, pan = 0) {
@@ -81,30 +81,26 @@ export class Sound {
   timpani(at, note, peak, pan = 0) { this.tone(at, note, .7, peak, 'sine', .004, 0, pan, f(note) * .94); this.hiss(at, peak * .25, .08, 'lowpass', 900, 200, pan); }
   score() {
     if (this._score) return this._score;
-    const e = [], add = (t, fn) => e.push([t, fn]);
-    // 第一幕不配樂，只有環境水聲與發射聲
-    for (let t = 0; t < 10; t += 2) add(t, at => this.hiss(at, .012, 2.2, 'lowpass', 500, 380, 0));
-    // 第二幕：低音弦樂切入，中音聲部漸次加入
-    [DM, BB, GM, A7, DM, BB, GM, A7].forEach((c, i) => add(10 + i * 2, at => {
-      this.strings(at, [c[0] - 12, c[0]], 2.1, .045, 480 + i * 60, .35);
-      if (i > 2) this.strings(at, c.slice(1), 2.1, .016, 900 + i * 90, .7);
-      this.timpani(at, 38, i ? .16 : .3);
-    }));
-    // 第三幕：副歌，38 秒轉 D 大調
-    [DM, BB, F, CC, BB, CC, D, D].forEach((c, i) => {
-      const t0 = 26 + i * 2, top = i >= 6;
-      add(t0, at => { this.strings(at, [c[0] - 12, ...c, c[3] + 12], 2, top ? .032 : .026, top ? 3000 : 2100, .12); this.timpani(at, 38, .42); });
-      const lead = [[74, 77], [77, 74], [81, 77], [79, 76], [77, 82], [79, 84], [86, 85], [86, 81]][i];
-      lead.forEach((n, j) => add(t0 + j, at => this.strings(at, [n, n - 12], 1.1, .024, 3400, .06)));
-      for (let k = 0; k < 8; k++) add(t0 + k * .25, at => this.tone(at, c[1 + k % 3], .24, .05, 'sawtooth', .012, 1500, k % 2 ? .4 : -.4));
-      for (const k of [.5, 1, 1.5, 1.75]) add(t0 + k, at => this.timpani(at, k === 1 ? 38 : 45, .2, k - 1));
-    });
-    // 「間」：定音鼓滾奏與低頻長音
-    add(42, at => { this.strings(at, [26, 33, 38], 6.2, .05, 320, 1.6); });
-    for (let i = 0; i < 48; i++) { const t = 42 + i * .125, k = i / 48; add(t, at => this.tone(at, 33, .3, .03 + .16 * k * k, 'sine', .006, 0, i % 2 ? .15 : -.15, f(33) * .97)); }
-    // 第四幕：一個長和弦，隨餘燼淡出
-    add(48, at => { this.strings(at, [38, 45, 50, 57, 62, 66, 69], 8.6, .026, 1500, .5); });
-    add(52, at => { this.strings(at, [38, 50, 57, 62, 66], 7, .018, 800, 2); });
+    const e = [], add = (t, fn) => e.push([t, fn]), BAR = 2.5, Q = BAR / 4;
+    // [起, 迄, 強度]：0 只有低音長音，1 加中音弦樂，2 加固定音型與定音鼓，3 全奏
+    const parts = [[0, 23.2, 0], [23.2, 53.2, 1], [63.2, 83.2, 3], [83.2, 93.2, 0], [93.2, 123.2, 1], [123.2, 140.7, 2], [140.7, 180.7, 3], [185.7, 210.6, 1], [210.6, 260.6, 3]];
+    const loop = [DM, BB, F, CC, GM, BB, A7, DM], lead = [[74, 77], [77, 74], [81, 77], [79, 76], [79, 82], [77, 74], [76, 73], [74, 74]];
+    for (const [from, to, lv] of parts) for (let b = 0; from + b * BAR < to - .3; b++) {
+      const t = from + b * BAR, c = loop[b % 8], len = BAR + .1;
+      add(t, at => {
+        this.strings(at, [c[0] - 12, c[0]], len, lv ? .04 : .03, 420 + lv * 260, lv > 2 ? .1 : .6);
+        if (lv) this.strings(at, c.slice(1), len, .012 + lv * .005, 800 + lv * 600, lv > 2 ? .1 : .7);
+        if (lv > 1) this.timpani(at, 38, .12 * lv);
+      });
+      if (lv > 2) lead[b % 8].forEach((n, j) => add(t + j * BAR / 2, at => this.strings(at, [n, n - 12], BAR / 2 + .1, .022, 3200, .06)));
+      if (lv > 1) for (let k = 0; k < 8; k++) add(t + k * Q / 2, at => this.tone(at, c[1 + k % 3], .28, .04, 'sawtooth', .012, 1500, k % 2 ? .4 : -.4));
+      if (lv > 2) for (const k of [1, 2, 3, 3.5]) add(t + k * Q, at => this.timpani(at, k === 2 ? 38 : 45, .2, (k - 2) / 3));
+    }
+    // 清場：定音鼓滾奏托著升空的巨彈
+    add(261.1, at => this.strings(at, [26, 33, 38], 9.4, .05, 320, 1.6));
+    for (let i = 0; i < 72; i++) { const k = i / 72; add(261.6 + i * .125, at => this.tone(at, 33, .3, .03 + .16 * k * k, 'sine', .006, 0, i % 2 ? .15 : -.15, f(33) * .97)); }
+    add(270.6, at => this.strings(at, [38, 45, 50, 57, 62, 66, 69], 8.6, .026, 1500, .5));
+    add(274.6, at => this.strings(at, [38, 50, 57, 62, 66], 7, .018, 800, 2));
     return this._score = e.sort((a, b) => a[0] - b[0]);
   }
 }
