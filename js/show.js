@@ -212,8 +212,8 @@ export function buildProgram(P) {
     log(n0, null, 35, '黃金尼加拉瀑布', '500 m 寬', '中央', P.gold, n0 + 3);
   };
 
-  const pair = t => { // 跨年場尾聲：無人機台灣兩側的最後兩發
-    for (const x of [-345, 345]) {
+  const pair = t => { // 跨年場尾聲：祝福字樣上方的最後兩發
+    for (const x of [-215, 215]) {
       const p = [x, 335, 0]; lift(x, x, 335, t - 6, 6, { w: 1.7, i: .7, trail: 1.5, n: 5, flowers: [t - 3.6, t - 2.4, t - 1.2], thump: .9 });
       flash(p, t, C.pale, 60, .55);
       kamuro(p, t, { n: 420, R: 165, life: 8.5, i: .55, trail: 2.6, N: 64, vt: 22, size: 2.5, decay: 2 });
@@ -221,7 +221,7 @@ export function buildProgram(P) {
       ball(p, t, { n: 110, R: 48, life: 5.4, c: P.heart[1], i: 1.1, trail: .15, N: 5, size: 2.6, strobe: 12, ragged: .05 });
       puffs(p, t, 9, 90, 46, .26); say(t, 'giant', x, .8);
     }
-    log(t - 6, t, 335, '尺玉 八重芯黃金錦冠', '2 發', '±345 m', P.heart[0]);
+    log(t - 6, t, 335, '尺玉 八重芯黃金錦冠', '2 發', '±215 m', P.heart[0]);
   };
 
   /* ---- 編排：爆點對齊樂句 ---- */
