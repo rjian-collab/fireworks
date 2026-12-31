@@ -36,9 +36,6 @@ a:hover{color:var(--gold)}
 .shows button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:0;border-radius:14px;background:none;color:var(--ice);font:inherit;font-size:16px;line-height:1.4;text-align:left;cursor:pointer}
 .shows button:hover{background:#ffffff1f}
 .shows button:focus-visible{outline-offset:-2px;border-radius:14px}
-.shows i{display:flex}
-.shows u{width:12px;height:12px;border-radius:50%}
-.shows u+u{margin-left:-4px}
 .shows time{margin-left:auto;color:#d5d9e6;font-size:14px;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.shows{transform:none;transition:none}}
 #seek{--at:0%;-webkit-appearance:none;appearance:none;align-self:center;width:clamp(110px,30vw,420px);height:44px;margin:0 0 0 4px;background:none;cursor:pointer}

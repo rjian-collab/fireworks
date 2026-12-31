@@ -4,7 +4,7 @@ import { Music, TRACK } from './music.js';
 import { clock, sync } from './clock.js';
 import { FESTIVALS, aired, upcoming } from './festivals.js';
 import { Drones } from './drones.js';
-import { DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, css, fade, swatches, trailer } from './show.js';
+import { DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, fade, trailer } from './show.js';
 
 const $ = id => document.getElementById(id), stage = $('stage');
 const query = new URLSearchParams(location.search), isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -51,9 +51,9 @@ const day = at => { const d = new Date(at + 288e5); return `${d.getUTCFullYear()
 function menu(open) { // 回放選單：列出播過的每一場
   const el = $('shows'), had = el.contains(document.activeElement);
   if (open) el.replaceChildren(...aired(clock.now()).map(s => {
-    const b = document.createElement('button'), dots = document.createElement('i'), name = document.createElement('span'), date = document.createElement('time');
-    b.type = 'button'; dots.append(...swatches(PALETTES[s.f.palette]).map(c => { const u = document.createElement('u'); u.style.background = css(c); return u; }));
-    name.textContent = s.f.title(s.y); date.textContent = day(s.at); b.append(dots, name, date);
+    const b = document.createElement('button'), name = document.createElement('span'), date = document.createElement('time');
+    b.type = 'button';
+    name.textContent = s.f.title(s.y); date.textContent = day(s.at); b.append(name, date);
     b.onclick = () => { replay(s); $('replay').focus({ preventScroll: true }); }; return b;
   }));
   el.classList.toggle('open', open); el.inert = !open; $('replay').setAttribute('aria-expanded', open);
