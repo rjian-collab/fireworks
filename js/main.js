@@ -2,7 +2,7 @@ import { Engine } from './engine.js';
 import { Sound } from './audio.js';
 import { Music, TRACKS } from './music.js';
 import { clock, sync } from './clock.js';
-import { FESTIVALS, aired, upcoming } from './festivals.js';
+import { FESTIVALS, aired, mourning, upcoming } from './festivals.js';
 import { Drones } from './drones.js';
 import { IDLE_LEN, PALETTES, buildIdle, buildProgram, camera, fade, showOf, trailer } from './show.js';
 
@@ -19,7 +19,7 @@ function program(id) {
   if (!programs[id]) { const p = buildProgram(PALETTES[id]); programs[id] = { p, gpu: engine?.load(p) }; }
   return programs[id];
 }
-const idle = engine?.load(buildIdle(PALETTES.newyear));
+const idle = engine?.load(buildIdle(PALETTES.newyear)), whiteIdle = engine?.load(buildIdle(PALETTES.peace));
 
 /* ---------- 狀態：wait 倒數、live 準時施放、rehearse 加速預告、replay 完整回放選單裡選的一場 ---------- */
 let mode = 'wait', next = upcoming(clock.now()), item = next[0], picked = null;
@@ -114,26 +114,28 @@ function step(ts) {
   const now = clock.now(); let R = showOf(item.f.id), t = (now - item.at) / 1000 + R.zero; // 本場節目的秒數
   if (t >= R.duration) { next = upcoming(now); item = next[0]; R = showOf(item.f.id); t = (now - item.at) / 1000 + R.zero; if (mode === 'live') setMode('wait'); }
   setRun(showing());
+  const solemn = !!showing().f.memorial || (mode === 'wait' && mourning(now)); // 追思場：素白畫面
+  stage.classList.toggle('memorial', solemn);
   if (t >= 0 && mode !== 'live') setMode('live');
   if (mode === 'live') pos = t;
   else if (mode === 'rehearse' && playing) { clip += dt; const c = trailer(clip, run.trailer); if (!c) setMode('wait'); else { if (c.i !== cut.i) sound.reset(); cut = c; pos = c.pos; } }
   else if (mode === 'replay') { if (playing) pos += real; if (pos >= run.duration) setMode('wait'); else drawSeek(); } // 用實際經過時間，分頁在背景時才不會落後歌曲
   if (mode === 'wait') drawWait(now);
   else {
-    const k = Math.ceil(run.zero - pos - .001); label = mode !== 'rehearse' && k >= 1 ? k > 10 ? `00:${pad(Math.floor(k / 60))}:${pad(k % 60)}` : String(k) : '';
+    const k = Math.ceil(run.zero - pos - .001); label = mode !== 'rehearse' && !showing().f.memorial && k >= 1 ? k > 10 ? `00:${pad(Math.floor(k / 60))}:${pad(k % 60)}` : String(k) : '';
     if (mode !== 'rehearse') { const title = label || showing().f.title(showing().y); if (document.title !== title) document.title = title; }
   }
   stage.classList.toggle('quiet', mode !== 'wait' && (mode === 'live' || playing) && ts - lastMove > 2600);
   const running = mode === 'live' || playing;
   stage.classList.toggle('music', sound.on && music.ready && running);
-  sound.withScore = mode !== 'rehearse' && !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
+  sound.withScore = mode !== 'rehearse' && !run.noScore && !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
   if (running) { sound.update(program(showing().f.palette).p, pos, cut?.rate); if (sound.on) music.update(cut ? music.track.preview + clip : pos, ts); } else music.stop();
   if (engine && visible) {
-    const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
+    const o = { wind, smoke, calm: calm.matches, time: ts / 1000, mono: solemn };
     shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
     const fest = mode !== 'wait' && showing().f.id, last = fest === 'newyear', cam = camera(mode === 'wait' ? 0 : pos, last, run.final), view = engine.view(cam);
     o.drones = last && pos > run.zero + 5 ? drones.final(pos, view) : fest === 'spring' && pos > run.zero + 5 ? drones.greet(pos, view) : drones.count(label, ts / 1000, view, o);
-    if (mode === 'wait') engine.render(calm.matches ? null : idle, (now / 1000) % IDLE_LEN, { ...o, cam, lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
+    if (mode === 'wait') engine.render(calm.matches ? null : solemn ? whiteIdle : idle, (now / 1000) % IDLE_LEN, { ...o, cam, lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
     else { const f = fade(pos, run.duration) * (cut?.dip ?? 1); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam, lamp, fade: f }); shown = f; }
   }
 }

@@ -12,6 +12,7 @@ a{color:var(--ice);text-underline-offset:3px}
 a:hover{color:var(--gold)}
 
 .stage{position:relative;height:100vh;height:100svh;min-height:320px;overflow:hidden;background:var(--night)}
+.stage.memorial{--gold:#fff}
 #sky{position:absolute;inset:0;width:100%;height:100%;display:block}
 
 .count{position:absolute;left:var(--pad);top:clamp(18px,5vh,54px);margin-left:-.03em;font:300 clamp(72px,13.5vw,196px)/.86 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.045em;white-space:nowrap;transition:opacity .9s}

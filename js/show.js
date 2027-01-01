@@ -1,6 +1,7 @@
 // 整場編排，長度跟著背景音樂走。時間單位為秒（等於影片秒數），距離為公尺。
 // 本檔是跨年場的編排，也是其他節日的預設；春節場在 spring.js。
 import { BAR as SPRING_BAR, SPRING, SPRING_TRAILER, arrange as spring } from './spring.js';
+import { PEACE, PEACE_TRAILER, arrange as peace, arrangeIdle as peaceIdle } from './peace.js';
 export const DURATION = 283;
 export const ZERO = 63.2;          // 節日零點 = 第一段副歌的第一拍
 export const FINAL = 270.6;               // 樂團收尾的一刻，正三尺玉綻放
@@ -23,6 +24,7 @@ export const PALETTES = {
   moon:     pal([[S, G], [C.jade, S], [C.pale, S], [C.mist, S]], [C.pale, C.white], [C.pale, C.mist], C.jade, C.pale, [C.mist, S]),
   national: pal([[C.red, C.blue], [S, C.red], [C.blue, S], [C.red, S]], [C.red, C.white], [C.red, C.mist], C.blue, C.red, [C.red, S]),
   xmas:     pal([[C.green, C.red], [C.red, G], [C.green, S], [C.red, S]], [C.red, C.green], [G, C.green], C.green, C.red, [C.red, S]),
+  peace:    pal([[C.white, C.silver], [C.white, C.silver], [C.silver, C.white], [C.silver, C.white]], [C.white, C.silver], [C.white, C.silver], C.silver, C.white, [C.white, C.silver]),
 };
 export const swatches = p => [p.ring[0][0], p.ring[1][0], p.crown];
 export const css = c => `rgb(${c.map(v => Math.round(255 * Math.pow(v, 1 / 2.2))).join(' ')})`;
@@ -232,6 +234,11 @@ export function buildProgram(P) {
     return { ...K.done(SPRING.duration), cues };
   }
 
+  if (P === PALETTES.peace) {
+    peace({ R, jitter, star, add, say, ball, flash, puffs, lift });
+    return { ...K.done(PEACE.duration), cues };
+  }
+
   /* ---- 編排：爆點對齊樂句 ---- */
   // 河岸序曲：前奏只有昇星，主歌一句一發
   for (const [t, x] of [[3, 0], [8, -160], [13, 160], [18, 0]]) tail(t, x);
@@ -262,6 +269,7 @@ export function buildProgram(P) {
 export const IDLE_LEN = 30;
 export function buildIdle(P) {
   const K = kit(), { ball, flash, puffs, lift, kamuro } = K;
+  if (P === PALETTES.peace) { peaceIdle(K); return K.done(IDLE_LEN); }
   lift(170, 170, 300, 1, 6, { i: .5, w: 1.3 }); flash([170, 300, 0], 7, C.gold, 34, .3);
   kamuro([170, 300, 0], 7, { n: 330, R: 125, life: 6, size: 2.2 }); ball([170, 300, 0], 7, { n: 110, R: 52, life: 2.6, c: P.crown, i: .9, trail: .25, N: 8, size: 2.2 }); puffs([170, 300, 0], 7, 6, 60, 34, .25);
   lift(330, 330, 230, 14, 5, { i: .35 });
@@ -271,5 +279,5 @@ export function buildIdle(P) {
 
 // 每個節日播哪一場：零點在第幾秒、全長、尾聲、預告片段與歌曲（music.js 的 TRACKS）
 const MAIN = { zero: ZERO, duration: DURATION, final: FINAL, trailer: TRAILER, track: 'uchiage' };
-const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' } };
+const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' }, peace: { ...PEACE, trailer: PEACE_TRAILER, track: 'olive', noScore: true } };
 export const showOf = id => SHOWS[id] ?? MAIN;
