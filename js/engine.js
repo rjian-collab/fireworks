@@ -83,7 +83,7 @@ c+=2.*(texture(uS,uv+p).rgb+texture(uS,uv-p).rgb+texture(uS,uv+vec2(p.x,-p.y)).r
 
 const FINAL_FS = `${HEAD}
 in vec2 uv; out vec4 o;
-uniform sampler2D uScene,uBloom,uWide,uSmokeT,uCity; uniform float uHz,uTime,uSmoke,uGain,uAspect,uLamp,uFade;
+uniform sampler2D uScene,uBloom,uWide,uSmokeT,uCity; uniform float uHz,uTime,uSmoke,uGain,uAspect,uLamp,uFade,uMono;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return n2(p)*.5+n2(p*2.1+7.)*.3+n2(p*4.3+3.)*.2;}
@@ -130,6 +130,7 @@ void main(){
   }
   c*=uFade;
   c=pow(tone(c),vec3(1./2.2));
+  c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(.97,.99,1.02),uMono); // 追思場：整個畫面轉為銀白單色
   o=vec4(c+(h2(gl_FragCoord.xy+fract(uTime))-.5)/255.,1.);
 }`;
 
@@ -276,7 +277,7 @@ export class Engine {
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h);
     const f = p.final; gl.useProgram(f.p);
     [['uScene', this.scene.tex], ['uBloom', this.ups[0].tex], ['uWide', this.wide.tex], ['uSmokeT', this.smokeT.tex], ['uCity', this.city]].forEach(([n, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(f.u[n], i); });
-    gl.uniform1f(f.u.uHz, this.hz); gl.uniform1f(f.u.uTime, o.time % 1000); gl.uniform1f(f.u.uSmoke, o.smoke); gl.uniform1f(f.u.uGain, 1); gl.uniform1f(f.u.uAspect, this.aspect); gl.uniform1f(f.u.uLamp, o.lamp ?? 1); gl.uniform1f(f.u.uFade, o.fade ?? 1);
+    gl.uniform1f(f.u.uHz, this.hz); gl.uniform1f(f.u.uTime, o.time % 1000); gl.uniform1f(f.u.uSmoke, o.smoke); gl.uniform1f(f.u.uGain, 1); gl.uniform1f(f.u.uAspect, this.aspect); gl.uniform1f(f.u.uLamp, o.lamp ?? 1); gl.uniform1f(f.u.uFade, o.fade ?? 1); gl.uniform1f(f.u.uMono, o.mono ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
   }
 }
