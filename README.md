@@ -14,6 +14,7 @@
 
 每一場都提前開演，讓音樂第一段副歌落在零點：
 
+- 七夕：專屬編排（`js/qixi.js`），配「あの夢をなぞって」，全長 4 分 12 秒，零點（20:00）前 1 分鐘開演。不開放預演，播完後才能回放。
 - 農曆新年：專屬編排，配「スパークル」，全長 6 分 51 秒，零點前 2 分鐘（除夕 23:58）開演。紅梅、彗星、鞭炮，最後是無人機「新春快樂」。
 - 跨年與其他節日：配「打上花火」，全長 4 分 43 秒，零點前 63.2 秒開演。點火時序相同，各有自己的配色。
 
@@ -24,8 +25,9 @@
 - `js/show.js`：編排本體（`buildProgram`）、配色（`PALETTES`）、鏡頭（`camera`）
 - `js/drones.js`：無人機點陣倒數，以及跨年場最後一段的祝福字樣
 - `js/spring.js`：春節場編排，以小節為單位（62 BPM）
+- `js/qixi.js`：七夕場編排，以小節為單位（180 BPM）；`ZERO_BAR` 是零點所在小節
 - `js/show.js` 的 `SHOWS`：指定哪個節日用哪一套編排、長度與歌曲
-- `js/show.js` 的 `TRAILER`：預演按鈕播放的加速預告片段；完整節目在準點播出，播完後可回放
+- `js/show.js` 的 `TRAILER`：預演按鈕播放的加速預告片段；完整節目在準點播出，播完後可回放（七夕場不開放預演）
 - `js/festivals.js`：節日與時刻（農曆日期表列到 2036 年）
 - `js/engine.js`：WebGL 2 渲染（星體、煙霧受光、河面倒影）
 - `js/audio.js`：配樂與音爆合成
@@ -36,6 +38,7 @@
 
 - DAOKO × 米津玄師「打上花火」，YouTube 頻道 daoko_jp 官方影片：https://www.youtube.com/watch?v=-tKVN2mAKRI
 - RADWIMPS「スパークル [original ver.]」，YouTube Music 官方發行音源（Radwimps - Topic）：https://www.youtube.com/watch?v=ng203_KW-6s
+- YOASOBI「あの夢をなぞって」：https://www.youtube.com/watch?v=iAOTwdlEdVg
 
 以 YouTube 官方播放器嵌入，本 repo 不含任何音檔，著作權屬原權利人。本站為個人非營利作品。YouTube 無法載入時改用程式合成的配樂。
 

@@ -80,7 +80,7 @@ export class Sound {
   }
   timpani(at, note, peak, pan = 0) { this.tone(at, note, .7, peak, 'sine', .004, 0, pan, f(note) * .94); this.hiss(at, peak * .25, .08, 'lowpass', 900, 200, pan); }
   score() {
-    const spring = this.show?.track === 'sparkle', key = spring ? '_spring' : '_score';
+    const spring = this.show?.track === 'sparkle', key = `_score_${this.show?.track}`;
     if (this[key]) return this[key];
     const e = [], add = (t, fn) => e.push([t, fn]), BAR = spring ? 240 / 62 : 2.5, Q = BAR / 4, end = this.show?.final ?? 270.6;
     // [起, 迄, 強度]：0 只有低音長音，1 加中音弦樂，2 加固定音型與定音鼓，3 全奏
