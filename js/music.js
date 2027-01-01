@@ -3,7 +3,7 @@
 // start：節目第 0 秒對應到影片的第幾秒；preview：預告從第幾秒播（主歌，不含副歌）；end：全長，最後 5 秒淡出
 export const TRACKS = {
   uchiage: { id: '-tKVN2mAKRI', start: 0, preview: 23.2, end: 283, volume: 75, title: 'DAOKO × 米津玄師「打上花火」', url: 'https://www.youtube.com/watch?v=-tKVN2mAKRI' },
-  sparkle: { id: 'MgNItWdfEIU', start: 0, preview: 19.4, end: 411, volume: 80, title: 'RADWIMPS「スパークル [original ver.]」', url: 'https://www.youtube.com/watch?v=MgNItWdfEIU' },
+  sparkle: { id: 'ng203_KW-6s', start: 0, preview: 19.4, end: 410, volume: 80, title: 'RADWIMPS「スパークル」', url: 'https://www.youtube.com/watch?v=ng203_KW-6s' },
 };
 let api;
 const load = () => api ??= new Promise((ok, no) => {
@@ -43,6 +43,8 @@ export class Music {
     if (!this.ready) return;
     const T = this.track, want = T.start + t, st = this.p.getPlayerState();
     if (!this.live) { this.live = true; this.fixed = now; this.p.setVolume(T.volume); this.p.seekTo(want, true); this.p.playVideo(); return; }
+    // 剛換歌時，播放指令可能被影片的載入蓋掉：沒在播、沒在緩衝、也沒播完，就每秒補送一次
+    if (st !== 1 && st !== 3 && st !== 0 && now - this.fixed > 1000) { this.fixed = now; this.p.seekTo(want, true); this.p.playVideo(); return; }
     if (st === 1 && now - this.fixed > 3000 && Math.abs(this.p.getCurrentTime() - want) > .6) { this.fixed = now; this.p.seekTo(want, true); }
     if (t > T.end - 5) this.p.setVolume(T.volume * Math.max(0, (T.end - t) / 5)); // 隨餘燼淡出
   }

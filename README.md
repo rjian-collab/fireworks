@@ -35,7 +35,7 @@
 ## 音樂來源
 
 - DAOKO × 米津玄師「打上花火」，YouTube 頻道 daoko_jp 官方影片：https://www.youtube.com/watch?v=-tKVN2mAKRI
-- RADWIMPS「スパークル [original ver.]」，YouTube 官方音源：https://www.youtube.com/watch?v=MgNItWdfEIU
+- RADWIMPS「スパークル [original ver.]」，YouTube Music 官方發行音源（Radwimps - Topic）：https://www.youtube.com/watch?v=ng203_KW-6s
 
 以 YouTube 官方播放器嵌入，本 repo 不含任何音檔，著作權屬原權利人。本站為個人非營利作品。YouTube 無法載入時改用程式合成的配樂。
 
