@@ -4,6 +4,7 @@
 export const TRACKS = {
   uchiage: { id: '-tKVN2mAKRI', start: 0, preview: 23.2, end: 283, volume: 75, title: 'DAOKO × 米津玄師「打上花火」', url: 'https://www.youtube.com/watch?v=-tKVN2mAKRI' },
   sparkle: { id: 'ng203_KW-6s', start: 0, preview: 19.4, end: 410, volume: 80, title: 'RADWIMPS「スパークル」', url: 'https://www.youtube.com/watch?v=ng203_KW-6s' },
+  hananotou: { id: 'H2r25lVcIHw', start: 0, preview: 14.1, end: 275, volume: 80, title: 'さユり「花の塔」', url: 'https://www.youtube.com/watch?v=H2r25lVcIHw' },
 };
 let api;
 const load = () => api ??= new Promise((ok, no) => {
