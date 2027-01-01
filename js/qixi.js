@@ -7,8 +7,7 @@ const b = n => n * BAR;
 const ZERO_BAR = 45;
 export const QIXI = { zero: b(ZERO_BAR), duration: 252, final: b(171) };
 
-// 預告：只看星空、描夢與鵲鳥飛來，避開零點、重逢與尾聲
-export const QIXI_TRAILER = [[2, 22, 4], [24, 40, 4], [98, 118, 4]];
+// 本場不開放預演，所以沒有預告片段
 
 const ICE = [.50, .72, 1], SILVER = [.84, .91, 1], WHITE = [1, .96, .90], GOLD = [1, .52, .16], PALE = [1, .74, .42];
 const PINK = [1, .22, .42], ROSE = [1, .10, .30], VIOLET = [.48, .18, .90];

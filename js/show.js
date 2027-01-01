@@ -1,6 +1,6 @@
 // 整場編排，長度跟著背景音樂走。時間單位為秒（等於影片秒數），距離為公尺。
 // 本檔是跨年場的編排，也是其他節日的預設；春節場在 spring.js。
-import { BAR as QIXI_BAR, QIXI, QIXI_TRAILER, arrange as qixi } from './qixi.js';
+import { BAR as QIXI_BAR, QIXI, arrange as qixi } from './qixi.js';
 import { BAR as SPRING_BAR, SPRING, SPRING_TRAILER, arrange as spring } from './spring.js';
 export const DURATION = 283;
 export const ZERO = 63.2;          // 節日零點 = 第一段副歌的第一拍
@@ -275,7 +275,7 @@ export function buildIdle(P) {
   return K.done(IDLE_LEN);
 }
 
-// 每個節日播哪一場：零點在第幾秒、全長、尾聲、預告片段與歌曲（music.js 的 TRACKS）
+// 每個節日播哪一場：零點在第幾秒、全長、尾聲、預告片段（沒有就不開放預演）與歌曲（music.js 的 TRACKS）
 const MAIN = { zero: ZERO, duration: DURATION, final: FINAL, trailer: TRAILER, track: 'uchiage' };
-const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' }, qixi: { ...QIXI, trailer: QIXI_TRAILER, track: 'yume' } };
+const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' }, qixi: { ...QIXI, track: 'yume' } };
 export const showOf = id => SHOWS[id] ?? MAIN;
