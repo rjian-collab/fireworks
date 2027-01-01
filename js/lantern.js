@@ -4,6 +4,7 @@
 // 節慶元素：提燈籠、天燈、花燈塔、蜂炮、過橋走百病、元宵圓月、湯圓團圓。
 // 時間點依實測音檔：170 BPM，小節頭 ≈ 0.461 + 1.41176n 秒（把握度中偏低）。
 // 段落是由音量與重複結構推斷，沒有逐段聽過；對拍有偏差時調整下面的秒數即可。
+// 吉他譜只涵蓋前奏，它的小節頭（0.06）和後段推估值（0.461）差一拍；後段維持原值，待複測。
 export const BAR = 240 / 170;
 const snap = t => .461 + Math.round((t - .461) / BAR) * BAR; // 對到最近的小節頭
 const CHORUS = 41.4; // 第一段副歌，對齊 20:00；另一個可能的位置是 64.0
@@ -14,9 +15,13 @@ export const GREET_LANTERN = [256, 273]; // 無人機「元宵快樂」升空與
 // 替代配樂的段落：[起, 迄, 強度]
 export const LANTERN_SCORE = [[0, VERSE, 0], [VERSE, PRE, 1], [PRE, CHORUS, 2], [CHORUS, INTERLUDE, 3], [INTERLUDE, VERSE2, 2], [VERSE2, PRE2, 1], [PRE2, CHORUS2, 2], [CHORUS2, BRIDGE, 3], [BRIDGE, BUILD, 0], [BUILD, GAP[0], 2], [LAST, OUTRO, 3], [OUTRO, 275, 0]];
 
-// 前奏旋律：四個重音 [秒, 強度]，與之後較輕的音
-const ACCENTS = [[.05, .75], [.58, .8], [1.12, 1], [1.63, .5]];
-const NOTES = [2.18, 2.35, 2.52, 2.88, 3.23, 3.42, 3.6, 3.87, 4.29, 4.46, 4.64, 5.01, 5.19, 5.71, 6.05, 6.22, 6.41, 6.69, 7.27, 7.46, 7.83, 8, 8.18, 8.44, 8.7, 8.88, 9.02, 9.22, 9.54, 9.77, 10.07, 10.27, 10.64, 10.85, 10.99, 11.25, 11.7, 11.86];
+// 前奏旋律：節奏照吉他譜（第 1–9 小節）抄成拍點。第 1 小節第 1 拍 ≈ 0.06 秒，4/4。
+// A、B 兩種小節交替四次，第 9 小節收尾（最後一音延長到第 10 小節）。
+const A = [0, .5, 1.5, 2, 3, 3.5], B = [.5, 1, 1.5, 1.75, 2, 2.5, 3], END = [0, .5, 1, 1.5, 2, 2.5, 3, 3.5];
+const RIFF = [A, B, A, B, A, B, A, B, END].flatMap((bar, n) => bar.map(b => .06 + (n * 4 + b) * BAR / 4));
+// 開頭四個重音 [秒, 強度]（每 1.5 拍一下），其餘是較輕的音
+const HITS = [0, 2, 4, 6], ACCENTS = [.75, .8, 1, .5].map((v, i) => [RIFF[HITS[i]], v]);
+const NOTES = RIFF.filter((t, i) => !HITS.includes(i));
 
 const ORANGE = [1, .30, .04], ROSE = [1, .16, .24], RED = [1, .07, .04], GOLD = [1, .45, .125], PALE = [1, .68, .34], WHITE = [1, .96, .90], MOON = [1, .80, .46];
 // 影子的靛藍、倒地鈴（風船葛）的嫩綠、兩盞主角燈：暖金與桃紅
@@ -228,7 +233,7 @@ export function arrange(k) {
     say(t, 'pop', x, o.gain ?? .22);
   };
   // 前奏旋律（間奏再現時整段平移）：重音放大朵，輕音沿著旋律左右起伏
-  const melody = (shift, until = 12) => {
+  const melody = (shift, until) => {
     ACCENTS.forEach(([t, v], i) => {
       const x = [-250, -85, 85, 250][i], H = [230, 285, 330, 250][i], c = i % 2 ? YOURS : MINE;
       pop(t + shift, x, H, 50 + 55 * v, c, { n: Math.round(100 + 140 * v), life: 1.5, size: 2.8, gain: .5 * v });
@@ -252,7 +257,7 @@ export function arrange(k) {
   hero([[LAST, 22, 140], [215, -206, 120], [228, 194, 130], [240, 20, 80], [256, 22, 120], [266, 22, 120], [275.5, 12, 500]], YOURS);
 
   /* ---- 前奏：煙火跟著吉他旋律，水面上一盞燈升起 ---- */
-  melody(0); unseen(3, 14, 5);
+  melody(0, 13); unseen(3, 14, 5);
 
   /* ---- 主歌一：等待中的人，帶著一朵沒見過的花來了 ---- */
   lamp(snap(VERSE + 1), [-250], { R: 70, H: 250 }); blossom(snap(20), 120, 255, 78, ROSE, { c2: PALE, life: 4.4 }); lamp(snap(23), [250], { R: 64, H: 220, c: ROSE });
@@ -270,7 +275,8 @@ export function arrange(k) {
   phoenix(c1(.7)); hive(c1(.72), c1(.79), [-360, 360], { rate: 40 }); triple(c1(.83)); unseen(c1(.84), 60); willow(c1(.9), [-280, 280], { life: 6 });
 
   /* ---- 間奏：前奏旋律再現，鬧元宵放蜂炮 ---- */
-  melody(266 * BAR / 4); hive(snap(97), snap(103), [-380, 380], { rate: 34, gain: .35 }); sky(INTERLUDE, 40, 8, { life: 18 });
+  melody(266 * BAR / 4, 12); // 間奏這段沒有譜，沿用同一組節奏
+  hive(snap(97), snap(103), [-380, 380], { rate: 34, gain: .35 }); sky(INTERLUDE, 40, 8, { life: 18 });
 
   /* ---- 主歌二：高塔上聽不見聲音，把風船葛放向天空 ---- */
   tower(snap(108), BAR, 18);
