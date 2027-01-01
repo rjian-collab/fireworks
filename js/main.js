@@ -40,7 +40,7 @@ const hush = () => { sound.reset(); music.stop(); };
 function setMode(m) {
   mode = m; hush(); setRun(showing());
   stage.classList.toggle('playing', m !== 'wait');
-  $('play').hidden = m === 'live' || m === 'replay';
+  showPlay();
   menu(false);
   $('replay').hidden = m === 'live' || m === 'rehearse';
   $('pause').hidden = $('seek').hidden = m !== 'replay';
@@ -51,12 +51,14 @@ function setMode(m) {
   if (m !== 'rehearse') cut = null;
   if (m === 'wait') { pos = 0; playing = false; }
 }
-function preview(it) { picked = it; clip = 0; cut = trailer(0, showOf(it.f.id).trailer); pos = cut.pos; playing = true; lastMove = performance.now(); setMode('rehearse'); }
+// 沒有預告片段的場次不開放預演：輪到它倒數時，收起預演按鈕
+function showPlay() { $('play').hidden = mode === 'live' || mode === 'replay' || (mode === 'wait' && !showOf(item.f.id).trailer); }
+function preview(it) { if (!showOf(it.f.id).trailer) return; picked = it; clip = 0; cut = trailer(0, showOf(it.f.id).trailer); pos = cut.pos; playing = true; lastMove = performance.now(); setMode('rehearse'); }
 function replay(show) { picked = show; pos = 0; lastMove = performance.now(); setMode('replay'); setPlaying(true); }
 const day = at => { const d = new Date(at + 288e5); return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 function menu(open) { // 回放選單：列出播過的每一場
   const el = $('shows'), had = el.contains(document.activeElement);
-  if (open) el.replaceChildren(...aired(clock.now()).map(s => {
+  if (open) el.replaceChildren(...aired(clock.now()).filter(s => showOf(s.f.id).trailer || clock.synced || clock.simulated).map(s => { // 不開放預演的場次，回放要等校時完成，避免裝置時鐘撥快就先看到
     const b = document.createElement('button'), name = document.createElement('span'), date = document.createElement('time');
     b.type = 'button';
     name.textContent = s.f.title(s.y); date.textContent = day(s.at); b.append(name, date);
@@ -82,7 +84,7 @@ async function unlock() {
   try { await sound.enable(); } catch { sound.on = false; }
 }
 addEventListener('click', unlock); addEventListener('keydown', unlock);
-$('play').onclick = () => { if (mode !== 'wait') setMode('wait'); else if (!showOf(item.f.id).noPreview) preview(item); };
+$('play').onclick = () => { mode === 'wait' ? preview(item) : setMode('wait'); };
 $('replay').onclick = () => { mode === 'replay' ? setMode('wait') : menu(!$('shows').classList.contains('open')); };
 addEventListener('pointerdown', e => { if (!e.target.closest('#shows, #replay')) menu(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
@@ -113,8 +115,7 @@ function step(ts) {
   const real = (ts - prev) / 1000, dt = Math.min(.25, real); prev = ts;
   const now = clock.now(); let R = showOf(item.f.id), t = (now - item.at) / 1000 + R.zero; // 本場節目的秒數
   if (t >= R.duration) { next = upcoming(now); item = next[0]; R = showOf(item.f.id); t = (now - item.at) / 1000 + R.zero; if (mode === 'live') setMode('wait'); }
-  setRun(showing());
-  if (mode === 'wait') $('play').hidden = !!R.noPreview; // 下一場不開放預演時收起按鈕
+  setRun(showing()); showPlay();
   if (t >= 0 && mode !== 'live') setMode('live');
   if (mode === 'live') pos = t;
   else if (mode === 'rehearse' && playing) { clip += dt; const c = trailer(clip, run.trailer); if (!c) setMode('wait'); else { if (c.i !== cut.i) sound.reset(); cut = c; pos = c.pos; } }

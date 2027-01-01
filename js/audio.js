@@ -80,7 +80,7 @@ export class Sound {
   }
   timpani(at, note, peak, pan = 0) { this.tone(at, note, .7, peak, 'sine', .004, 0, pan, f(note) * .94); this.hiss(at, peak * .25, .08, 'lowpass', 900, 200, pan); }
   score() {
-    const spring = this.show?.track === 'sparkle', lantern = this.show?.track === 'hananotou', key = spring ? '_spring' : lantern ? '_lantern' : '_score';
+    const spring = this.show?.track === 'sparkle', lantern = this.show?.track === 'hananotou', key = `_score_${this.show?.track}`;
     if (this[key]) return this[key];
     const e = [], add = (t, fn) => e.push([t, fn]), BAR = spring ? 240 / 62 : lantern ? 480 / 170 : 2.5, // 元宵場以兩小節（170 BPM）為一個和弦
        Q = BAR / 4, end = this.show?.final ?? 270.6;
