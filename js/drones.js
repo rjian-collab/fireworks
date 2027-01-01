@@ -1,6 +1,6 @@
 // 無人機燈光：倒數點陣，以及跨年場最後一段的祝福字樣。距離單位為公尺，與煙火共用同一個鏡頭。
 import { FINAL } from './show.js';
-import { GREET } from './spring.js';
+import { GREET, ramHead } from './spring.js';
 import { GREET_LANTERN } from './lantern.js';
 
 /* ---------- 點陣字：每列一個字串，# 為亮點；小寫字的下伸部放在第 8、9 列 ---------- */
@@ -207,6 +207,7 @@ const LANTERN_LINE = [`
 #..#....#..#
 #.#......#.#
 ############`].map(g => g.trim().split('\n'));
+const RAM = ramHead(.075);
 // 每一行：[字形, 高度, 字距倍率]
 const GREETINGS = {
   spring: { lines: [[HAPPY, 305, 1]], at: GREET, upper: LUCK, lower: LUCK2 },
@@ -260,6 +261,11 @@ export class Drones {
         const glow = .8 + .2 * Math.sin(t * 1.6 - (n * 17 + x) * .12); // 光從左往右緩緩流過
         this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k + s, 0, pitch * 1.02, y < 14 * glow - 4 ? upper : lower, .95 * glow * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
       })));
+    });
+    if (id === 'spring') RAM.forEach(([u, v], j) => { // 字的上方：羊年的公羊頭
+      const q = (t - from - 3.4 - hash(j) * 1.6) / 3.2, k = ease(q); if (q <= 0) return;
+      const R = 7.6 * base, X = u * R, Y = 305 + 14.2 * base + v * R;
+      this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k, 0, base * .74, LUCK, .85 * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
     });
     return this;
   }
