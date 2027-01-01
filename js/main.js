@@ -134,7 +134,7 @@ function step(ts) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
     shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
     const fest = mode !== 'wait' && showing().f.id, last = fest === 'newyear', cam = camera(mode === 'wait' ? 0 : pos, last, run.final), view = engine.view(cam);
-    o.drones = last && pos > run.zero + 5 ? drones.final(pos, view) : fest === 'spring' && pos > run.zero + 5 ? drones.greet(pos, view) : drones.count(label, ts / 1000, view, o);
+    o.drones = last && pos > run.zero + 5 ? drones.final(pos, view) : (fest === 'spring' || fest === 'lantern') && pos > run.zero + 5 ? drones.greet(pos, view, fest) : drones.count(label, ts / 1000, view, o);
     if (mode === 'wait') engine.render(calm.matches ? null : idle, (now / 1000) % IDLE_LEN, { ...o, cam, lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
     else { const f = fade(pos, run.duration) * (cut?.dip ?? 1); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam, lamp, fade: f }); shown = f; }
   }

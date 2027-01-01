@@ -80,11 +80,12 @@ export class Sound {
   }
   timpani(at, note, peak, pan = 0) { this.tone(at, note, .7, peak, 'sine', .004, 0, pan, f(note) * .94); this.hiss(at, peak * .25, .08, 'lowpass', 900, 200, pan); }
   score() {
-    const spring = this.show?.track === 'sparkle', key = `_score_${this.show?.track}`;
+    const spring = this.show?.track === 'sparkle', lantern = this.show?.track === 'hananotou', key = `_score_${this.show?.track}`;
     if (this[key]) return this[key];
-    const e = [], add = (t, fn) => e.push([t, fn]), BAR = spring ? 240 / 62 : 2.5, Q = BAR / 4, end = this.show?.final ?? 270.6;
+    const e = [], add = (t, fn) => e.push([t, fn]), BAR = spring ? 240 / 62 : lantern ? 480 / 170 : 2.5, // 元宵場以兩小節（170 BPM）為一個和弦
+       Q = BAR / 4, end = this.show?.final ?? 270.6;
     // [起, 迄, 強度]：0 只有低音長音，1 加中音弦樂，2 加固定音型與定音鼓，3 全奏
-    const parts = spring ? [[0, 5, 0], [5, 25, 1], [25, 29, 2], [31, 41, 3], [41, 45, 2], [45, 57, 1], [57, 62, 2], [63, 69, 3], [69, 78, 1], [78, 82, 2], [83, 91, 3], [95, 103, 0]].map(([a, b, l]) => [a * BAR, b * BAR, l]) : [[0, 23.2, 0], [23.2, 53.2, 1], [63.2, 83.2, 3], [83.2, 93.2, 0], [93.2, 123.2, 1], [123.2, 140.7, 2], [140.7, 180.7, 3], [185.7, 210.6, 1], [210.6, 260.6, 3]];
+    const parts = spring ? [[0, 5, 0], [5, 25, 1], [25, 29, 2], [31, 41, 3], [41, 45, 2], [45, 57, 1], [57, 62, 2], [63, 69, 3], [69, 78, 1], [78, 82, 2], [83, 91, 3], [95, 103, 0]].map(([a, b, l]) => [a * BAR, b * BAR, l]) : lantern ? [[0, 10, 0], [10, 26, 1], [26, 35, 2], [35, 67, 3], [67, 75, 2], [75, 91, 1], [91, 99, 2], [99, 131, 3], [131, 139, 0], [139, 158, 1], [158, 178, 3], [180, 195, 0]].map(([a, b, l]) => [a / 2 * BAR, b / 2 * BAR, l]) : [[0, 23.2, 0], [23.2, 53.2, 1], [63.2, 83.2, 3], [83.2, 93.2, 0], [93.2, 123.2, 1], [123.2, 140.7, 2], [140.7, 180.7, 3], [185.7, 210.6, 1], [210.6, 260.6, 3]];
     const loop = [DM, BB, F, CC, GM, BB, A7, DM], lead = [[74, 77], [77, 74], [81, 77], [79, 76], [79, 82], [77, 74], [76, 73], [74, 74]];
     for (const [from, to, lv] of parts) for (let b = 0; from + b * BAR < to - .3; b++) {
       const t = from + b * BAR, c = loop[b % 8], len = BAR + .1;

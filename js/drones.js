@@ -1,6 +1,7 @@
 // 無人機燈光：倒數點陣，以及跨年場最後一段的祝福字樣。距離單位為公尺，與煙火共用同一個鏡頭。
 import { FINAL } from './show.js';
 import { GREET } from './spring.js';
+import { GREET_LANTERN } from './lantern.js';
 
 /* ---------- 點陣字：每列一個字串，# 為亮點；小寫字的下伸部放在第 8、9 列 ---------- */
 const F = {
@@ -91,6 +92,38 @@ const HAPPY = [`
 ..##...#...##..
 ##.....#.....##`].map(g => g.trim().split('\n'));
 
+// 元宵場的「元宵快樂」：「快樂」沿用上面的字形
+const LANTERN_WISH = [...[`
+...............
+..###########..
+...............
+...............
+###############
+....#...#......
+....#...#......
+....#...#......
+....#...#......
+...#....#.....#
+...#....#.....#
+..#.....#.....#
+.#......#....#.
+#........####..`, `
+.......#.......
+.......#.......
+###############
+#.............#
+#..#...#...#..#
+....#..#..#....
+.......#.......
+...#########...
+...#.......#...
+...#########...
+...#.......#...
+...#########...
+...#.......#...
+...#.....###...`].map(g => g.trim().split('\n')), ...HAPPY.slice(2)];
+const GREETINGS = { spring: [HAPPY, GREET, LUCK, LUCK2], lantern: [LANTERN_WISH, GREET_LANTERN, [1, .48, .14], [1, .20, .24]] };
+
 export class Drones {
   constructor() { this.buf = new Float32Array(8 * 4096); this.n = 0; this.units = []; this.text = null; }
   put(x, y, z, size, c, i) { if (i <= .002 || this.n >= 4096) return; this.buf.set([x, y, z, size, c[0], c[1], c[2], i], this.n++ * 8); }
@@ -123,18 +156,18 @@ export class Drones {
     return this;
   }
 
-  // 春節場尾奏：夜空正中的「新春快樂」
-  greet(t, v) {
+  // 春節與元宵場尾奏：夜空正中的祝福
+  greet(t, v, id = 'spring') {
     this.n = 0; this.units = []; this.text = null;
-    const [from, to] = GREET; if (t < from || t > to) return this;
+    const [glyphs, [from, to], upper, lower] = GREETINGS[id]; if (t < from || t > to) return this;
     const pitch = Math.min(8.6, v.half * 1.8 / 66), dim = Math.min(1, (to - t) / 3);
     let i = 0;
-    HAPPY.forEach((g, n) => g.forEach((row, y) => [...row].forEach((ch, x) => {
+    glyphs.forEach((g, n) => g.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch !== '#') return; i++;
       const q = (t - from - n * .9 - hash(i) * 1.6) / 3.2, k = ease(q); if (q <= 0) return;
       const X = (n * 17 + x - 32.5) * pitch, Y = 305 + (7 - y) * pitch, s = Math.sin(t * 1.1 + i * 2.4) * .5;
       const glow = .8 + .2 * Math.sin(t * 1.6 - (n * 17 + x) * .12); // 光從左往右緩緩流過
-      this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k + s, 0, pitch * 1.02, y < 14 * glow - 4 ? LUCK : LUCK2, .95 * glow * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
+      this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k + s, 0, pitch * 1.02, y < 14 * glow - 4 ? upper : lower, .95 * glow * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
     })));
     return this;
   }

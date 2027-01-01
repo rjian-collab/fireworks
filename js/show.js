@@ -2,6 +2,7 @@
 // 本檔是跨年場的編排，也是其他節日的預設；春節場在 spring.js。
 import { BAR as QIXI_BAR, QIXI, arrange as qixi } from './qixi.js';
 import { BAR as SPRING_BAR, SPRING, SPRING_TRAILER, arrange as spring } from './spring.js';
+import { BAR as LANTERN_BAR, LANTERN, arrange as lantern } from './lantern.js';
 export const DURATION = 283;
 export const ZERO = 63.2;          // 節日零點 = 第一段副歌的第一拍
 export const FINAL = 270.6;               // 樂團收尾的一刻，正三尺玉綻放
@@ -47,7 +48,7 @@ export const ACTS = [
 // 鏡頭：跨年場尾聲由無人機壓軸，不必後退。其他節日：平時收 500 m 高的天空；留白時緩緩後退，容納 600 m 高、650 m 寬的三尺玉
 export function camera(t, drones = false, FINAL = 270.6) {
   if (drones) { const x = Math.min(1, Math.max(0, (t - FINAL + 12) / 5)); return { sky: 535, half: 330 + 90 * x * x * (3 - 2 * x) }; }
-  const x = Math.min(1, Math.max(0, (t - FINAL + 7) / 6.4)), k = x * x * x * (x * (6 * x - 15) + 10) * (FINAL === SPRING.final || FINAL === QIXI.final ? 1 - ease((t - FINAL - 11) / 7) : 1); // 春節場在三尺玉之後拉回來看字，七夕場拉回來看雙星
+  const x = Math.min(1, Math.max(0, (t - FINAL + 7) / 6.4)), k = x * x * x * (x * (6 * x - 15) + 10) * ([SPRING.final, QIXI.final, LANTERN.final].includes(FINAL) ? 1 - ease((t - FINAL - 11) / 7) : 1); // 春節與元宵場在三尺玉之後拉回來看字，七夕場拉回來看雙星
   return { sky: 535 + 435 * k, half: 330 + 90 * k };
 }
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -92,7 +93,7 @@ function kit() {
 }
 
 export function buildProgram(P) {
-  const BAR = P === PALETTES.spring ? SPRING_BAR / 2 : P === PALETTES.qixi ? QIXI_BAR * 2 : 2.5; // 速射的循環長度
+  const BAR = P === PALETTES.spring ? SPRING_BAR / 2 : P === PALETTES.qixi ? QIXI_BAR * 2 : P === PALETTES.lantern ? LANTERN_BAR * 2 : 2.5; // 速射的循環長度
   const K = kit(), { R, jitter, star, add, say, ball, flash, puffs, lift, kamuro } = K, SITES = [-3, -2, -1, 0, 1, 2, 3].map(i => i * 160);
   const cues = []; // 時序表與時間軸共用；h 為爆高（公尺）
   const log = (cue, peak, h, name, qty, where, color, to) => cues.push({ cue, peak, h, name, qty, where, color, to });
@@ -233,6 +234,11 @@ export function buildProgram(P) {
     return { ...K.done(SPRING.duration), cues };
   }
 
+  if (P === PALETTES.lantern) {
+    lantern({ R, jitter, star, add, say, ball, flash, puffs, lift, tail, solo, willow, peony, senrin, starmine, wave, phoenix, opening, triple, finale });
+    return { ...K.done(LANTERN.duration), cues };
+  }
+
   if (P === PALETTES.qixi) {
     qixi({ R, jitter, star, add, say, flash, puffs, lift, tail, solo, willow, peony, senrin, starmine, wave, opening, triple });
     return { ...K.done(QIXI.duration), cues };
@@ -277,5 +283,5 @@ export function buildIdle(P) {
 
 // 每個節日播哪一場：零點在第幾秒、全長、尾聲、預告片段（沒有就不開放預演）與歌曲（music.js 的 TRACKS）
 const MAIN = { zero: ZERO, duration: DURATION, final: FINAL, trailer: TRAILER, track: 'uchiage' };
-const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' }, qixi: { ...QIXI, track: 'yume' } };
+const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' }, qixi: { ...QIXI, track: 'yume' }, lantern: { ...LANTERN, track: 'hananotou' } };
 export const showOf = id => SHOWS[id] ?? MAIN;
