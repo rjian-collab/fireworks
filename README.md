@@ -12,7 +12,10 @@
 | 國慶日 | 10 月 10 日 20:00 |
 | 聖誕節 | 12 月 25 日 20:00 |
 
-整場約 4 分 43 秒，在零點前 63.2 秒開演，讓音樂第一段副歌落在零點。所有節日共用同一套點火時序，各有自己的配色。
+每一場都提前開演，讓音樂第一段副歌落在零點：
+
+- 農曆新年：專屬編排，配「スパークル」，全長 6 分 51 秒，零點前 2 分鐘（除夕 23:58）開演。紅梅、彗星、鞭炮，最後是無人機「新春快樂」。
+- 跨年與其他節日：配「打上花火」，全長 4 分 43 秒，零點前 63.2 秒開演。點火時序相同，各有自己的配色。
 
 畫面只有倒數，以及預演、回放、全螢幕三個圖示。回放會滑出選單，列出 2027 年起播過的每一場，選一場完整重播，可暫停與拖曳進度；下一場開演時自動切回現場。瀏覽器規定要先點過頁面才能播放聲音，所以開演前請先點一下頁面任何地方。
 
@@ -20,16 +23,19 @@
 
 - `js/show.js`：編排本體（`buildProgram`）、配色（`PALETTES`）、鏡頭（`camera`）
 - `js/drones.js`：無人機點陣倒數，以及跨年場最後一段的祝福字樣
+- `js/spring.js`：春節場編排，以小節為單位（62 BPM）
+- `js/show.js` 的 `SHOWS`：指定哪個節日用哪一套編排、長度與歌曲
 - `js/show.js` 的 `TRAILER`：預演按鈕播放的加速預告片段；完整節目在準點播出，播完後可回放
 - `js/festivals.js`：節日與時刻（農曆日期表列到 2036 年）
 - `js/engine.js`：WebGL 2 渲染（星體、煙霧受光、河面倒影）
 - `js/audio.js`：配樂與音爆合成
-- `js/music.js`：背景音樂（YouTube 嵌入；`start` 可調整從影片第幾秒開始）
+- `js/music.js`：背景音樂（YouTube 嵌入；`TRACKS` 列出各場歌曲，`start` 可調整從影片第幾秒開始）
 - `js/clock.js`：以伺服器時間校正裝置時鐘
 
 ## 音樂來源
 
-DAOKO × 米津玄師「打上花火」，YouTube 頻道 daoko_jp 官方影片：https://www.youtube.com/watch?v=-tKVN2mAKRI
+- DAOKO × 米津玄師「打上花火」，YouTube 頻道 daoko_jp 官方影片：https://www.youtube.com/watch?v=-tKVN2mAKRI
+- RADWIMPS「スパークル [original ver.]」，YouTube 官方音源：https://www.youtube.com/watch?v=MgNItWdfEIU
 
 以 YouTube 官方播放器嵌入，本 repo 不含任何音檔，著作權屬原權利人。本站為個人非營利作品。YouTube 無法載入時改用程式合成的配樂。
 

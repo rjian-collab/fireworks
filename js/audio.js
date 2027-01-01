@@ -80,10 +80,11 @@ export class Sound {
   }
   timpani(at, note, peak, pan = 0) { this.tone(at, note, .7, peak, 'sine', .004, 0, pan, f(note) * .94); this.hiss(at, peak * .25, .08, 'lowpass', 900, 200, pan); }
   score() {
-    if (this._score) return this._score;
-    const e = [], add = (t, fn) => e.push([t, fn]), BAR = 2.5, Q = BAR / 4;
+    const spring = this.show?.track === 'sparkle', key = spring ? '_spring' : '_score';
+    if (this[key]) return this[key];
+    const e = [], add = (t, fn) => e.push([t, fn]), BAR = spring ? 240 / 62 : 2.5, Q = BAR / 4, end = this.show?.final ?? 270.6;
     // [起, 迄, 強度]：0 只有低音長音，1 加中音弦樂，2 加固定音型與定音鼓，3 全奏
-    const parts = [[0, 23.2, 0], [23.2, 53.2, 1], [63.2, 83.2, 3], [83.2, 93.2, 0], [93.2, 123.2, 1], [123.2, 140.7, 2], [140.7, 180.7, 3], [185.7, 210.6, 1], [210.6, 260.6, 3]];
+    const parts = spring ? [[0, 5, 0], [5, 25, 1], [25, 29, 2], [31, 41, 3], [41, 45, 2], [45, 57, 1], [57, 62, 2], [63, 69, 3], [69, 78, 1], [78, 82, 2], [83, 91, 3], [95, 103, 0]].map(([a, b, l]) => [a * BAR, b * BAR, l]) : [[0, 23.2, 0], [23.2, 53.2, 1], [63.2, 83.2, 3], [83.2, 93.2, 0], [93.2, 123.2, 1], [123.2, 140.7, 2], [140.7, 180.7, 3], [185.7, 210.6, 1], [210.6, 260.6, 3]];
     const loop = [DM, BB, F, CC, GM, BB, A7, DM], lead = [[74, 77], [77, 74], [81, 77], [79, 76], [79, 82], [77, 74], [76, 73], [74, 74]];
     for (const [from, to, lv] of parts) for (let b = 0; from + b * BAR < to - .3; b++) {
       const t = from + b * BAR, c = loop[b % 8], len = BAR + .1;
@@ -97,10 +98,10 @@ export class Sound {
       if (lv > 2) for (const k of [1, 2, 3, 3.5]) add(t + k * Q, at => this.timpani(at, k === 2 ? 38 : 45, .2, (k - 2) / 3));
     }
     // 清場：定音鼓滾奏托著升空的巨彈
-    add(261.1, at => this.strings(at, [26, 33, 38], 9.4, .05, 320, 1.6));
-    for (let i = 0; i < 72; i++) { const k = i / 72; add(261.6 + i * .125, at => this.tone(at, 33, .3, .03 + .16 * k * k, 'sine', .006, 0, i % 2 ? .15 : -.15, f(33) * .97)); }
-    add(270.6, at => this.strings(at, [38, 45, 50, 57, 62, 66, 69], 8.6, .026, 1500, .5));
-    add(274.6, at => this.strings(at, [38, 50, 57, 62, 66], 7, .018, 800, 2));
-    return this._score = e.sort((a, b) => a[0] - b[0]);
+    add(end - 9.5, at => this.strings(at, [26, 33, 38], 9.4, .05, 320, 1.6));
+    for (let i = 0; i < 72; i++) { const k = i / 72; add(end - 9 + i * .125, at => this.tone(at, 33, .3, .03 + .16 * k * k, 'sine', .006, 0, i % 2 ? .15 : -.15, f(33) * .97)); }
+    add(end, at => this.strings(at, [38, 45, 50, 57, 62, 66, 69], 8.6, .026, 1500, .5));
+    add(end + 4, at => this.strings(at, [38, 50, 57, 62, 66], 7, .018, 800, 2));
+    return this[key] = e.sort((a, b) => a[0] - b[0]);
   }
 }

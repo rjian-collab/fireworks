@@ -1,10 +1,10 @@
 import { Engine } from './engine.js';
 import { Sound } from './audio.js';
-import { Music, TRACK } from './music.js';
+import { Music, TRACKS } from './music.js';
 import { clock, sync } from './clock.js';
 import { FESTIVALS, aired, upcoming } from './festivals.js';
 import { Drones } from './drones.js';
-import { DURATION, IDLE_LEN, PALETTES, ZERO, buildIdle, buildProgram, camera, fade, trailer } from './show.js';
+import { IDLE_LEN, PALETTES, buildIdle, buildProgram, camera, fade, showOf, trailer } from './show.js';
 
 const $ = id => document.getElementById(id), stage = $('stage');
 const query = new URLSearchParams(location.search), isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -26,13 +26,19 @@ let mode = 'wait', next = upcoming(clock.now()), item = next[0], picked = null;
 let pos = 0, clip = 0, cut = null, playing = false, prev = performance.now(), lastMove = 0;
 const wind = 2, smoke = 1;
 
+let run; // 目前場次的零點、全長、歌曲
+function setRun(it) {
+  const s = showOf(it.f.id); if (s === run) return; run = s;
+  const T = TRACKS[s.track]; music.use(T); sound.show = s; $('seek').max = Math.floor(s.duration) - 1;
+  for (const a of document.querySelectorAll('.song')) { a.href = T.url; a.textContent = T.title; }
+}
 const pad = n => String(n).padStart(2, '0');
 const showing = () => mode === 'rehearse' || mode === 'replay' ? picked : item;
 const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
 
 const hush = () => { sound.reset(); music.stop(); };
 function setMode(m) {
-  mode = m; hush();
+  mode = m; hush(); setRun(showing());
   stage.classList.toggle('playing', m !== 'wait');
   $('play').hidden = m === 'live' || m === 'replay';
   menu(false);
@@ -45,7 +51,7 @@ function setMode(m) {
   if (m !== 'rehearse') cut = null;
   if (m === 'wait') { pos = 0; playing = false; }
 }
-function preview(it) { picked = it; clip = 0; cut = trailer(0); pos = cut.pos; playing = true; lastMove = performance.now(); setMode('rehearse'); }
+function preview(it) { picked = it; clip = 0; cut = trailer(0, showOf(it.f.id).trailer); pos = cut.pos; playing = true; lastMove = performance.now(); setMode('rehearse'); }
 function replay(show) { picked = show; pos = 0; lastMove = performance.now(); setMode('replay'); setPlaying(true); }
 const day = at => { const d = new Date(at + 288e5); return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 function menu(open) { // 回放選單：列出播過的每一場
@@ -65,7 +71,7 @@ function setPlaying(on) {
 }
 function drawSeek() {
   const s = Math.floor(pos), el = $('seek'); if (+el.value === s && el.dataset.v) return;
-  el.dataset.v = 1; el.value = s; el.style.setProperty('--at', `${pos / DURATION * 100}%`); el.setAttribute('aria-valuetext', `${Math.floor(s / 60)}:${pad(s % 60)}`);
+  el.dataset.v = 1; el.value = s; el.style.setProperty('--at', `${pos / run.duration * 100}%`); el.setAttribute('aria-valuetext', `${Math.floor(s / 60)}:${pad(s % 60)}`);
 }
 
 /* ---------- 操作 ---------- */
@@ -81,7 +87,6 @@ $('replay').onclick = () => { mode === 'replay' ? setMode('wait') : menu(!$('sho
 addEventListener('pointerdown', e => { if (!e.target.closest('#shows, #replay')) menu(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 $('pause').onclick = () => setPlaying(!playing);
-$('seek').max = Math.floor(DURATION) - 1;
 $('seek').oninput = e => { pos = +e.target.value; hush(); delete e.target.dataset.v; drawSeek(); }; // hush 之後，下一個畫格會讓歌曲從新位置接上
 $('full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.().catch(() => {}); };
 if (!stage.requestFullscreen) $('full').hidden = true;
@@ -106,29 +111,30 @@ new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(stage
 
 function step(ts) {
   const real = (ts - prev) / 1000, dt = Math.min(.25, real); prev = ts;
-  const now = clock.now(); let t = (now - item.at) / 1000 + ZERO; // 本場節目的秒數
-  if (t >= DURATION) { next = upcoming(now); item = next[0]; t = (now - item.at) / 1000 + ZERO; if (mode === 'live') setMode('wait'); }
+  const now = clock.now(); let R = showOf(item.f.id), t = (now - item.at) / 1000 + R.zero; // 本場節目的秒數
+  if (t >= R.duration) { next = upcoming(now); item = next[0]; R = showOf(item.f.id); t = (now - item.at) / 1000 + R.zero; if (mode === 'live') setMode('wait'); }
+  setRun(showing());
   if (t >= 0 && mode !== 'live') setMode('live');
   if (mode === 'live') pos = t;
-  else if (mode === 'rehearse' && playing) { clip += dt; const c = trailer(clip); if (!c) setMode('wait'); else { if (c.i !== cut.i) sound.reset(); cut = c; pos = c.pos; } }
-  else if (mode === 'replay') { if (playing) pos += real; if (pos >= DURATION) setMode('wait'); else drawSeek(); } // 用實際經過時間，分頁在背景時才不會落後歌曲
+  else if (mode === 'rehearse' && playing) { clip += dt; const c = trailer(clip, run.trailer); if (!c) setMode('wait'); else { if (c.i !== cut.i) sound.reset(); cut = c; pos = c.pos; } }
+  else if (mode === 'replay') { if (playing) pos += real; if (pos >= run.duration) setMode('wait'); else drawSeek(); } // 用實際經過時間，分頁在背景時才不會落後歌曲
   if (mode === 'wait') drawWait(now);
   else {
-    const k = Math.ceil(ZERO - pos - .001); label = mode !== 'rehearse' && k >= 1 ? k > 10 ? `00:${pad(Math.floor(k / 60))}:${pad(k % 60)}` : String(k) : '';
+    const k = Math.ceil(run.zero - pos - .001); label = mode !== 'rehearse' && k >= 1 ? k > 10 ? `00:${pad(Math.floor(k / 60))}:${pad(k % 60)}` : String(k) : '';
     if (mode !== 'rehearse') { const title = label || showing().f.title(showing().y); if (document.title !== title) document.title = title; }
   }
   stage.classList.toggle('quiet', mode !== 'wait' && (mode === 'live' || playing) && ts - lastMove > 2600);
   const running = mode === 'live' || playing;
   stage.classList.toggle('music', sound.on && music.ready && running);
   sound.withScore = mode !== 'rehearse' && !music.ready && music.state !== 'loading'; // YouTube 載不到時才用合成配樂
-  if (running) { sound.update(program(showing().f.palette).p, pos, cut?.rate); if (sound.on) music.update(cut ? TRACK.preview + clip : pos, ts); } else music.stop();
+  if (running) { sound.update(program(showing().f.palette).p, pos, cut?.rate); if (sound.on) music.update(cut ? music.track.preview + clip : pos, ts); } else music.stop();
   if (engine && visible) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000 };
     shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
-    const last = mode !== 'wait' && showing().f.id === 'newyear', cam = camera(mode === 'wait' ? 0 : pos, last), view = engine.view(cam);
-    o.drones = last && pos > ZERO + 5 ? drones.final(pos, view) : drones.count(label, ts / 1000, view, o);
+    const fest = mode !== 'wait' && showing().f.id, last = fest === 'newyear', cam = camera(mode === 'wait' ? 0 : pos, last, run.final), view = engine.view(cam);
+    o.drones = last && pos > run.zero + 5 ? drones.final(pos, view) : fest === 'spring' && pos > run.zero + 5 ? drones.greet(pos, view) : drones.count(label, ts / 1000, view, o);
     if (mode === 'wait') engine.render(calm.matches ? null : idle, (now / 1000) % IDLE_LEN, { ...o, cam, lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
-    else { const f = fade(pos) * (cut?.dip ?? 1); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam, lamp, fade: f }); shown = f; }
+    else { const f = fade(pos, run.duration) * (cut?.dip ?? 1); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam, lamp, fade: f }); shown = f; }
   }
 }
 // 裝置跟不上時逐級降低繪圖解析度，維持流暢
@@ -150,11 +156,11 @@ setInterval(async () => { // 開演前後 10 分鐘內與回放時避免螢幕�
 }, 5000);
 
 async function resync() { await sync(); if (mode !== 'rehearse') { const n = upcoming(clock.now()); if (n[0].at !== item.at) { next = n; item = n[0]; } } }
-for (const a of document.querySelectorAll('.song')) { a.href = TRACK.url; a.textContent = TRACK.title; }
+setRun(item);
 requestAnimationFrame(loop); resync(); setInterval(resync, 6e5);
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (Date.now() - hiddenAt > 6e4) resync(); });
 
 // 僅限本機開發：?show=newyear&t=50 停在某一秒
 const want = isLocal && FESTIVALS.find(f => f.id === query.get('show'));
-if (want) { picked = next.find(n => n.f === want); pos = Math.min(DURATION, Math.max(0, +query.get('t') || 0)); setMode('rehearse'); }
+if (want) { picked = next.find(n => n.f === want); pos = Math.min(showOf(want.id).duration, Math.max(0, +query.get('t') || 0)); setMode('rehearse'); }

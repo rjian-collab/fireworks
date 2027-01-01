@@ -1,5 +1,6 @@
 // 無人機燈光：倒數點陣，以及跨年場最後一段的祝福字樣。距離單位為公尺，與煙火共用同一個鏡頭。
 import { FINAL } from './show.js';
+import { GREET } from './spring.js';
 
 /* ---------- 點陣字：每列一個字串，# 為亮點；小寫字的下伸部放在第 8、9 列 ---------- */
 const F = {
@@ -31,6 +32,65 @@ const hash = n => { const s = Math.sin(n * 78.233) * 43758.5453; return s - Math
 const WISH = [['Happy 2027，Wish every thing going well in this year!'], ['Happy 2027，', 'Wish every thing going well in this year!'], ['Happy 2027，', 'Wish every thing', 'going well in', 'this year!']];
 const WISH_AT = FINAL - 7.5, END = 283;
 
+const LUCK = [1, .40, .10], LUCK2 = [1, .22, .06];
+const HAPPY = [`
+...#........##.
+.#######..##...
+..#...#...#....
+...#.#....#....
+########..#....
+...#......#####
+...#......#..#.
+.#######..#..#.
+...#......#..#.
+..###.....#..#.
+.#.#.#....#..#.
+#..#..#..#...#.
+...#.....#...#.
+...#....#....#.`, `
+.......#.......
+.#############.
+.......#.......
+..###########..
+.......#.......
+###############
+....#.....#....
+...#.......#...
+..###########..
+##.#.......#.##
+...#########...
+...#.......#...
+...#.......#...
+...#########...`, `
+...#.....#.....
+...#.....#.....
+...#..#######..
+.#.##....#..#..
+.#.#.#...#..#..
+.#.#.#...#..#..
+#..#.....#..#..
+...#.##########
+...#.....#.....
+...#....#.#....
+...#....#.#....
+...#...#...#...
+...#..#.....#..
+...#.#.......##`, `
+..#....#....#..
+.#....#....#...
+#.#.#####.#.#..
+.#..#...#..#...
+#.#.#####.#.#..
+###.#...#.###..
+..#.#####...#..
+.......#.......
+###############
+......###......
+.....#.#.#.....
+....#..#..#....
+..##...#...##..
+##.....#.....##`].map(g => g.trim().split('\n'));
+
 export class Drones {
   constructor() { this.buf = new Float32Array(8 * 4096); this.n = 0; this.units = []; this.text = null; }
   put(x, y, z, size, c, i) { if (i <= .002 || this.n >= 4096) return; this.buf.set([x, y, z, size, c[0], c[1], c[2], i], this.n++ * 8); }
@@ -60,6 +120,22 @@ export class Drones {
       const r = (ts - u.t) / u.T, k = ease(r), hover = Math.sin(ts * 1.3 + i * 2.4) * .5, lit = u.off ? 1 - Math.min(1, r) : u.i0 + (1 - u.i0) * Math.min(1, Math.max(0, r * 1.6));
       this.put(u.a[0] + (u.b[0] - u.a[0]) * k, u.a[1] + (u.b[1] - u.a[1]) * k + hover, 0, pitch * .92, c, (big ? .95 : .72) * lit);
     });
+    return this;
+  }
+
+  // 春節場尾奏：夜空正中的「新春快樂」
+  greet(t, v) {
+    this.n = 0; this.units = []; this.text = null;
+    const [from, to] = GREET; if (t < from || t > to) return this;
+    const pitch = Math.min(8.6, v.half * 1.8 / 66), dim = Math.min(1, (to - t) / 3);
+    let i = 0;
+    HAPPY.forEach((g, n) => g.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch !== '#') return; i++;
+      const q = (t - from - n * .9 - hash(i) * 1.6) / 3.2, k = ease(q); if (q <= 0) return;
+      const X = (n * 17 + x - 32.5) * pitch, Y = 305 + (7 - y) * pitch, s = Math.sin(t * 1.1 + i * 2.4) * .5;
+      const glow = .8 + .2 * Math.sin(t * 1.6 - (n * 17 + x) * .12); // 光從左往右緩緩流過
+      this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k + s, 0, pitch * 1.02, y < 14 * glow - 4 ? LUCK : LUCK2, .95 * glow * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
+    })));
     return this;
   }
 

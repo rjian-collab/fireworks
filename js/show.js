@@ -1,8 +1,9 @@
 // 整場編排，長度跟著背景音樂走。時間單位為秒（等於影片秒數），距離為公尺。
+// 本檔是跨年場的編排，也是其他節日的預設；春節場在 spring.js。
+import { BAR as SPRING_BAR, SPRING, SPRING_TRAILER, arrange as spring } from './spring.js';
 export const DURATION = 283;
 export const ZERO = 63.2;          // 節日零點 = 第一段副歌的第一拍
 export const FINAL = 270.6;               // 樂團收尾的一刻，正三尺玉綻放
-const BAR = 2.5;                   // 96 BPM，一小節
 
 // 和火配色（線性 RGB）。以松炭、桐炭的暖橘金為底，彩色刻意壓低飽和。
 const C = {
@@ -28,8 +29,8 @@ export const css = c => `rgb(${c.map(v => Math.round(255 * Math.pow(v, 1 / 2.2))
 
 // 預告：只快轉這幾段（[起, 迄, 倍速]），刻意避開零點主彈、千輪、三連尺玉、鳳凰與正三尺玉
 export const TRAILER = [[22, 49, 4], [93, 117, 4], [133.5, 144.8, 3], [187, 203, 4]];
-export function trailer(sec) { // 預告播到第幾秒 → 節目秒數、倍速、段落前後的淡入淡出；播完回傳 null
-  for (const [i, [a, b, rate]] of TRAILER.entries()) {
+export function trailer(sec, parts = TRAILER) { // 預告播到第幾秒 → 節目秒數、倍速、段落前後的淡入淡出；播完回傳 null
+  for (const [i, [a, b, rate]] of parts.entries()) {
     const len = (b - a) / rate;
     if (sec < len) return { i, pos: a + sec * rate, rate, dip: Math.min(1, sec / .35, (len - sec) / .35) };
     sec -= len;
@@ -43,12 +44,13 @@ export const ACTS = [
 ].map((a, i, l) => ({ ...a, to: l[i + 1]?.from ?? DURATION }));
 
 // 鏡頭：跨年場尾聲由無人機壓軸，不必後退。其他節日：平時收 500 m 高的天空；留白時緩緩後退，容納 600 m 高、650 m 寬的三尺玉
-export function camera(t, drones = false) {
+export function camera(t, drones = false, FINAL = 270.6) {
   if (drones) { const x = Math.min(1, Math.max(0, (t - FINAL + 12) / 5)); return { sky: 535, half: 330 + 90 * x * x * (3 - 2 * x) }; }
-  const x = Math.min(1, Math.max(0, (t - FINAL + 7) / 6.4)), k = x * x * x * (x * (6 * x - 15) + 10);
+  const x = Math.min(1, Math.max(0, (t - FINAL + 7) / 6.4)), k = x * x * x * (x * (6 * x - 15) + 10) * (FINAL === SPRING.final ? 1 - ease((t - FINAL - 11) / 7) : 1); // 春節場在三尺玉之後拉回來看字
   return { sky: 535 + 435 * k, half: 330 + 90 * k };
 }
-export const fade = t => t < DURATION - 3 ? 1 : Math.max(0, 1 - (t - DURATION + 3) / 2.9) ** 1.4;
+const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+export const fade = (t, DURATION = 283) => t < DURATION - 3 ? 1 : Math.max(0, 1 - (t - DURATION + 3) / 2.9) ** 1.4;
 
 /* ---------- 粒子建構 ---------- */
 function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -89,6 +91,7 @@ function kit() {
 }
 
 export function buildProgram(P) {
+  const BAR = P === PALETTES.spring ? SPRING_BAR / 2 : 2.5; // 速射的循環長度
   const K = kit(), { R, jitter, star, add, say, ball, flash, puffs, lift, kamuro } = K, SITES = [-3, -2, -1, 0, 1, 2, 3].map(i => i * 160);
   const cues = []; // 時序表與時間軸共用；h 為爆高（公尺）
   const log = (cue, peak, h, name, qty, where, color, to) => cues.push({ cue, peak, h, name, qty, where, color, to });
@@ -224,6 +227,11 @@ export function buildProgram(P) {
     log(t - 6, t, 335, '尺玉 八重芯黃金錦冠', '2 發', '±215 m', P.heart[0]);
   };
 
+  if (P === PALETTES.spring) {
+    spring({ R, jitter, star, add, say, flash, puffs, lift, tail, solo, willow, peony, senrin, starmine, wave, phoenix, opening, triple, finale });
+    return { ...K.done(SPRING.duration), cues };
+  }
+
   /* ---- 編排：爆點對齊樂句 ---- */
   // 河岸序曲：前奏只有昇星，主歌一句一發
   for (const [t, x] of [[3, 0], [8, -160], [13, 160], [18, 0]]) tail(t, x);
@@ -260,3 +268,8 @@ export function buildIdle(P) {
   ball([330, 230, 0], 19, { n: 240, R: 95, life: 3.8, c: P.ring[0][0], c2: P.ring[0][1], tc: 1.5, i: .9, trail: .6, N: 24, size: 2.1, ragged: .04 }); ball([330, 230, 0], 19, { n: 80, R: 42, life: 3.2, c: P.ring[2][0], c2: P.ring[2][1], tc: 1.5, i: .9, trail: .2, N: 8, size: 2.1 }); puffs([330, 230, 0], 19, 4, 50, 30, .25);
   return K.done(IDLE_LEN);
 }
+
+// 每個節日播哪一場：零點在第幾秒、全長、尾聲、預告片段與歌曲（music.js 的 TRACKS）
+const MAIN = { zero: ZERO, duration: DURATION, final: FINAL, trailer: TRAILER, track: 'uchiage' };
+const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' } };
+export const showOf = id => SHOWS[id] ?? MAIN;
