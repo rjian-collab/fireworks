@@ -122,8 +122,97 @@ const LANTERN_WISH = [...[`
 ...#########...
 ...#.......#...
 ...#.....###...`].map(g => g.trim().split('\n')), ...HAPPY.slice(2)];
+// 第二行「有你燈月才圓」
+const LANTERN_LINE = [`
+......#.......
+......#.......
+##############
+.....#........
+....#.........
+...########...
+..#.#.....#...
+.#..#######...
+#...#.....#...
+....#.....#...
+....#######...
+....#.....#...
+....#...#.#...
+....#....#....`, `
+...#...#......
+...#...#......
+...#..#.......
+..#...########
+..#..#.......#
+.##..#...#..#.
+#.#.#....#....
+..#...#..#.#..
+..#...#..#..#.
+..#..#...#..#.
+..#..#...#...#
+..#.#....#...#
+..#....#.#....
+..#.....#.....`, `
+..#..#####..#.
+..#.....#.##..
+..#..##.#.#..#
+..#.#..#...##.
+#.##...#...#..
+#.#...#####.#.
+#.#..#.......#
+..#.#.######..
+..#...#....#..
+..#...######..
+.#.#..........
+.#..#..#...#..
+#...#...#.#...
+#....#########`, `
+...#######
+...#.....#
+...#.....#
+...#######
+...#.....#
+...#.....#
+...#.....#
+...#######
+...#.....#
+..#......#
+..#......#
+.#.....#.#
+#.......#.`, `
+.......#....
+.......#....
+.......#....
+############
+......##....
+.....#.#....
+.....#.#....
+....#..#....
+...#...#....
+..#....#....
+##.....#....
+.......#....
+.....#.#....
+......#.....`, `
+############
+#..#....#..#
+#..######..#
+#..........#
+#.########.#
+#.#......#.#
+#.########.#
+#.#......#.#
+#.########.#
+#.#......#.#
+#.########.#
+#..#....#..#
+#.#......#.#
+############`].map(g => g.trim().split('\n'));
 const RAM = ramHead(.075);
-const GREETINGS = { spring: [HAPPY, GREET, LUCK, LUCK2], lantern: [LANTERN_WISH, GREET_LANTERN, [1, .48, .14], [1, .20, .24]] };
+// 每一行：[字形, 高度, 字距倍率]
+const GREETINGS = {
+  spring: { lines: [[HAPPY, 305, 1]], at: GREET, upper: LUCK, lower: LUCK2 },
+  lantern: { lines: [[LANTERN_WISH, 360, 1], [LANTERN_LINE, 238, .62]], at: GREET_LANTERN, upper: [1, .48, .14], lower: [1, .20, .24] },
+};
 
 export class Drones {
   constructor() { this.buf = new Float32Array(8 * 4096); this.n = 0; this.units = []; this.text = null; }
@@ -160,20 +249,23 @@ export class Drones {
   // 春節與元宵場尾奏：夜空正中的祝福
   greet(t, v, id = 'spring') {
     this.n = 0; this.units = []; this.text = null;
-    const [glyphs, [from, to], upper, lower] = GREETINGS[id]; if (t < from || t > to) return this;
-    const pitch = Math.min(8.6, v.half * 1.8 / 66), dim = Math.min(1, (to - t) / 3);
+    const { lines, at: [from, to], upper, lower } = GREETINGS[id]; if (t < from || t > to) return this;
+    const base = Math.min(8.6, v.half * 1.8 / 66), dim = Math.min(1, (to - t) / 3);
     let i = 0;
-    glyphs.forEach((g, n) => g.forEach((row, y) => [...row].forEach((ch, x) => {
-      if (ch !== '#') return; i++;
-      const q = (t - from - n * .9 - hash(i) * 1.6) / 3.2, k = ease(q); if (q <= 0) return;
-      const X = (n * 17 + x - 32.5) * pitch, Y = 305 + (7 - y) * pitch, s = Math.sin(t * 1.1 + i * 2.4) * .5;
-      const glow = .8 + .2 * Math.sin(t * 1.6 - (n * 17 + x) * .12); // 光從左往右緩緩流過
-      this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k + s, 0, pitch * 1.02, y < 14 * glow - 4 ? upper : lower, .95 * glow * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
-    })));
+    lines.forEach(([glyphs, height, scale], l) => {
+      const pitch = base * scale, mid = ((glyphs.length - 1) * 17 + 14) / 2;
+      glyphs.forEach((g, n) => g.forEach((row, y) => [...row].forEach((ch, x) => {
+        if (ch !== '#') return; i++;
+        const q = (t - from - l * 2.6 - n * .9 * scale - hash(i) * 1.6) / 3.2, k = ease(q); if (q <= 0) return;
+        const X = (n * 17 + x - mid) * pitch, Y = height + (7 - y) * pitch, s = Math.sin(t * 1.1 + i * 2.4) * .5;
+        const glow = .8 + .2 * Math.sin(t * 1.6 - (n * 17 + x) * .12); // 光從左往右緩緩流過
+        this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k + s, 0, pitch * 1.02, y < 14 * glow - 4 ? upper : lower, .95 * glow * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
+      })));
+    });
     if (id === 'spring') RAM.forEach(([u, v], j) => { // 字的上方：羊年的公羊頭
       const q = (t - from - 3.4 - hash(j) * 1.6) / 3.2, k = ease(q); if (q <= 0) return;
-      const R = 7.6 * pitch, X = u * R, Y = 305 + 14.2 * pitch + v * R;
-      this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k, 0, pitch * .74, LUCK, .85 * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
+      const R = 7.6 * base, X = u * R, Y = 305 + 14.2 * base + v * R;
+      this.put(X * (1.3 - .3 * k), 3 + (Y - 3) * k, 0, base * .74, LUCK, .85 * (.2 + .8 * k) * Math.min(1, q * 5) * dim);
     });
     return this;
   }

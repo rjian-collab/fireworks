@@ -1,4 +1,7 @@
 // 元宵節編排，配さユり「花の塔」。
+// 故事線：一盞獨自漂著的燈，遇見另一盞燈；牽起手就回不到不懂寂寞的日子，光也帶來影子；
+// 一個在高塔上、聲音傳不到；最後大聲呼喊、相連世界兩端，光與影都一起去看。
+// 節慶元素：提燈籠、天燈、花燈塔、蜂炮、過橋走百病、元宵圓月、湯圓團圓。
 // 約 170 BPM、4/4 拍。第一段副歌在第幾小節是依譜面段落與全曲長度（4 分 35 秒）推估，
 // 對拍有偏差時只要調整 CHORUS，或用 music.js 的 start 平移歌曲。
 export const BAR = 240 / 170;
@@ -8,6 +11,8 @@ export const LANTERN = { zero: b(CHORUS), duration: 276, final: b(178) };
 export const GREET_LANTERN = [256, 273]; // 無人機「元宵快樂」升空與熄燈
 
 const ORANGE = [1, .30, .04], ROSE = [1, .16, .24], RED = [1, .07, .04], GOLD = [1, .45, .125], PALE = [1, .68, .34], WHITE = [1, .96, .90], MOON = [1, .80, .46];
+// 影子的靛藍、倒地鈴（風船葛）的嫩綠、兩盞主角燈：暖金與桃紅
+const SHADE = [.24, .22, 1], VINE = [.34, .80, .28], ICE = [.58, .74, 1], MINE = [1, .50, .10], YOURS = [1, .14, .30];
 
 export function arrange(k) {
   const { R, jitter, star, add, say, ball, flash, puffs, lift, tail, solo, willow, peony, senrin, starmine, wave, phoenix, opening, triple, finale } = k;
@@ -80,53 +85,194 @@ export function arrange(k) {
     add(disc, 1, t, t + 20); add(ring, 4, t, t + 16); say(t, 'boom', 0, .35);
   };
 
-  /* ---- 前奏（0–10）：第一批天燈離開水面 ---- */
-  sky(.5, 34, b(9), { life: 20 }); tail(b(4), -170); tail(b(6), 170); tail(b(8), 0);
+  // 定點光點：停留約 hold 秒後淡出
+  const dot = (x, y, t, hold, c, o = {}) => star({ p: [x, y, o.z ?? 0], v: [0, 0, 0], t, life: hold * 1.6, vt: 0, c, i: o.i ?? .7, trail: 0, size: o.size ?? 3.2, strobe: o.strobe ?? 0, wind: 0, decay: 2 });
+  // 依出現時間分批上傳，畫面外的批次不必繪製
+  const batch = (stars, from, to) => { if (stars.length) add(stars, 1, from, to); };
 
-  /* ---- 主歌（10–26）：燈籠一盞一盞點亮 ---- */
-  lamp(b(11), [0], { R: 90 }); dumplings(b(13), [-260, -200]); lamp(b(15), [-190]); dumplings(b(17), [200, 260]);
-  lamp(b(19), [190], { c: ROSE }); dumplings(b(21), [-70, 0, 70], { H: 200 }); lamp(b(23), [-250, 250], { H: 250 }); solo(b(25), [0], { c: 1, H: 245, R: 94 });
-  sky(b(12), 26, b(14), { life: 18 });
+  // 主角燈：沿著 [時刻, x, 高度] 的路徑緩緩移動
+  const hero = (path, c) => {
+    const step = .12;
+    for (let n = 0; n < path.length - 1; n++) {
+      const [t0, x0, y0] = path[n], [t1, x1, y1] = path[n + 1];
+      for (let from = t0; from < t1; from += 8) {
+        const to = Math.min(t1, from + 8), stars = [];
+        for (let t = from; t < to; t += step) {
+          const q = (t - t0) / (t1 - t0), e = q * q * (3 - 2 * q), x = x0 + (x1 - x0) * e + Math.sin(t * .9) * 3, y = y0 + (y1 - y0) * e + Math.sin(t * 1.7 + x0) * 3;
+          const p = (dx, dy, col, i, size) => stars.push(star({ p: [x + dx, y + dy, 4], v: [0, 0, 0], t, life: .5, vt: 0, c: col, i, trail: 0, size, wind: 0 }));
+          p(0, 0, c, .3, 19); p(0, -2, PALE, .22, 7); p(-4, 11, GOLD, .14, 3.4); p(4, 11, GOLD, .14, 3.4); p(0, -12, c, .16, 3.4);
+        }
+        batch(stars, from, to + 1);
+      }
+    }
+  };
 
-  /* ---- 導歌（26–35）：兩岸蜂炮試響，倒數十秒 ---- */
-  hive(b(26), b(28), [-330, 330], { rate: 30, fan: .5 }); lamp(b(29), [-160, 160]); starmine(b(28), b(32), 1);
+  // 花：朋友帶來的那朵叫不出名字的花
+  const blossom = (t, x, H, r = 55, c = ROSE, o = {}) => {
+    const p = [x, H, 0], K = 2.4, stars = [], turn = R() * 6.283;
+    for (let j = 0; j < 150; j++) {
+      const a = j / 150 * 6.283, q = .34 + .66 * Math.abs(Math.cos(a * 2.5)) ** .6;
+      stars.push(star({ p, t, v: [Math.cos(a + turn) * q * r * K, Math.sin(a + turn) * q * r * K, 0], k: K, vt: o.vt ?? 5, life: (o.life ?? 3.6) * (1 + jitter(.04)), c, c2: o.c2 ?? c, tc: 1.6, i: o.i ?? .85, trail: .12, size: 2.6 }));
+    }
+    for (let j = 0; j < 26; j++) { const a = j * 2.399963, q = .2 * Math.sqrt(j / 26); stars.push(star({ p, t, v: [Math.cos(a) * q * r * K, Math.sin(a) * q * r * K, 0], k: K, vt: o.vt ?? 5, life: o.life ?? 3.6, c: PALE, i: 1, trail: .08, size: 2.6, strobe: 8 })); }
+    lift(x, x, H, t - 4, 4, { i: .25, trail: .6, thump: .25 }); add(stars, 5, t, t + (o.life ?? 3.6) * 1.2 + .3); say(t, 'pop', x, .35);
+  };
+
+  // 窗上的畫：一筆一筆描出窗框與花
+  const painting = (from, draw, hold, H = 300) => {
+    const stars = [], pts = [], W = 150, h = 105;
+    const seg = (x0, y0, x1, y1, n, c) => { for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c]); };
+    seg(-W, -h, -W, h, 40, ICE); seg(-W, h, W, h, 58, ICE); seg(W, h, W, -h, 40, ICE); seg(W, -h, -W, -h, 58, ICE);
+    for (let i = 0; i < 150; i++) { const a = i / 150 * 6.283, q = 22 + 42 * Math.abs(Math.cos(a * 2.5)); pts.push([Math.cos(a) * q, 12 + Math.sin(a) * q, ROSE]); }
+    for (let i = 0; i < 34; i++) pts.push([Math.sin(i / 11) * 12, -30 - i * 2, VINE]);
+    pts.forEach(([x, y, c], i) => { const t = from + draw * i / pts.length; stars.push(dot(x, H + y, t, from + hold - t, c, { i: .55, size: 3 })); });
+    batch(stars, from, from + hold * 1.6 + 1); say(from, 'pop', 0, .2);
+  };
+
+  // 沒看過的星星
+  const unseen = (t, n, hold = 7) => {
+    const stars = [];
+    for (let i = 0; i < n; i++) stars.push(dot(jitter(520), 230 + R() * 270, t + R() * 2, hold, R() < .5 ? ICE : WHITE, { i: .85, size: 2.4 + R() * 2.4, strobe: 2 + R() * 4 }));
+    batch(stars, t, t + hold * 1.6 + 2.5);
+  };
+
+  // 光與影：暖色在一側，靛藍的影子在另一側
+  const duo = (t, x, H, r = 84) => {
+    for (const [sx, c, c2] of [[-x, ORANGE, GOLD], [x, SHADE, ICE]]) {
+      const p = [sx, H, 0]; lift(sx, sx, H, t - 4.5, 4.5, { i: .3, trail: .8, thump: .4 }); flash(p, t, c2, 34, .4);
+      ball(p, t, { n: 200, R: r, life: 3.8, c, c2, tc: 2.2, i: 1, trail: .5, N: 18, size: 2.4 }); puffs(p, t, 4, 45, 30, .26); say(t, 'boom', sx, .4);
+    }
+  };
+
+  // 花燈塔：花朵一層一層往上疊，每層一道燈簷
+  const tower = (t, gap, hold) => {
+    const floors = [[80, 150, 4], [160, 128, 3], [240, 106, 3], [315, 84, 2], [385, 62, 2], [452, 40, 1]];
+    floors.forEach(([y, w, n], f) => {
+      const tt = t + f * gap, eave = [];
+      for (let i = 0; i <= 44; i++) { const u = i / 22 - 1; eave.push(dot(u * w, y - 30 + 20 * u ** 4, tt + Math.abs(u) * .4, hold - f * gap, GOLD, { i: .6, size: 3.6 })); }
+      for (const u of [-1, 1]) for (let j = 1; j <= 3; j++) eave.push(dot(u * w, y - 12 - j * 9, tt + .5, hold - f * gap, RED, { i: .7, size: 4.2 - j * .4 }));
+      batch(eave, tt, tt + hold * 1.6 + 1);
+      for (let i = 0; i < n; i++) blossom(tt, (n > 1 ? i / (n - 1) * 2 - 1 : 0) * w * .62, y, 30, (f + i) % 2 ? ORANGE : ROSE, { life: 3.4, c2: GOLD, i: .7 });
+    });
+    for (let y = 60; y < 480; y += 14) batch([dot(0, y, t + (y - 60) / 470 * gap * 5, hold - (y - 60) / 470 * gap * 5, PALE, { i: .3, size: 2.4 })], t, t + hold * 1.6 + gap * 5);
+    batch([dot(0, 500, t + gap * 6, hold - gap * 6, WHITE, { i: 1, size: 9, strobe: 3 })], t + gap * 6, t + hold * 1.6 + 1);
+  };
+
+  // 倒地鈴（風船葛）：藤蔓帶著一顆顆小燈籠似的果實，從塔上放向夜空
+  const vines = (t, x0, y0, n = 22) => {
+    const vine = [], pods = [], heart = [];
+    for (let i = 0; i < n; i++) {
+      const s = t + R() * 1.6, dir = i % 2 ? 1 : -1, vx = dir * (10 + R() * 30), m = { v: [vx, 12 + R() * 34, 0], t: s, k: .5, vt: 9 + R() * 7, life: 9 + R() * 4, wind: .4 };
+      const p = [x0 + jitter(20), y0 + jitter(20), 0];
+      pods.push(star({ ...m, p, c: VINE, i: .7, trail: 0, size: 8 + R() * 3 })); heart.push(star({ ...m, p, c: WHITE, i: .55, trail: 0, size: 2.4 }));
+      if (i % 2) vine.push(star({ ...m, p, c: VINE, i: .35, trail: 2.4, size: 1.8 }));
+    }
+    add(pods, 1, t, t + 18); add(heart, 1, t, t + 18); add(vine, 40, t, t + 18); say(t, 'pop', x0, .4);
+  };
+
+  // 空心的圈：用閒話和姿勢填不滿的心
+  const hollow = (t, x, H, r = 70) => {
+    const p = [x, H, 0], K = 2.4, stars = [];
+    for (let j = 0; j < 96; j++) { const a = j / 96 * 6.283; stars.push(star({ p, t, v: [Math.cos(a) * r * K, Math.sin(a) * r * K, 0], k: K, vt: 4, life: 3.2, c: ICE, c2: SHADE, tc: 1.6, i: .75, trail: .1, size: 2.4 })); }
+    lift(x, x, H, t - 4, 4, { i: .2, trail: .5, thump: .3 }); add(stars, 4, t, t + 4); say(t, 'pop', x, .4);
+  };
+
+  // 呼喊：聲音一圈一圈往外傳，終於傳到另一盞燈
+  const voice = (t, x, H) => {
+    [0, .35, .7].forEach((d, n) => {
+      const p = [x, H, 0], K = 1.6, r = 150 + n * 60, stars = [];
+      for (let j = 0; j < 150; j++) { const a = j / 150 * 6.283; stars.push(star({ p, t: t + d, v: [Math.cos(a) * r * K, Math.sin(a) * r * K * (.94 + .1 * R()), 0], k: K, vt: 3, life: 2.6, c: n === 1 ? PALE : YOURS, i: .7 - n * .12, trail: .16, size: 2.4 })); }
+      add(stars, 5, t + d, t + d + 3.2); say(t + d, 'salute', x, .45);
+    });
+  };
+
+  // 過橋：燈從世界兩端亮起，在中間相連（元宵走百病要過橋）
+  const bridge = (t, draw, hold) => {
+    const deck = [];
+    for (let i = 0; i <= 120; i++) {
+      const u = i / 60 - 1, x = u * 450, y = 60 + 280 * (1 - u * u), tt = t + (1 - Math.abs(u)) * draw;
+      deck.push(dot(x, y, tt, t + hold - tt, u < 0 ? MINE : YOURS, { i: .85, size: 5 }));
+      if (i % 4 === 0) deck.push(dot(x, y - 16, tt + .2, t + hold - tt, GOLD, { i: .5, size: 2.6 }));
+    }
+    batch(deck, t, t + hold * 1.6 + 1); flash([0, 340, 0], t + draw, WHITE, 90, .8, .6); say(t + draw, 'salute', 0, .7);
+    blossom(t + draw, 0, 340, 80, ROSE, { c2: GOLD, life: 4.2 });
+  };
+
+  // 改寫安穩的迴圈：光點繞圈兩回，然後掙脫飛出
+  const loop = (from, to, H = 270, r = 95) => {
+    const ring = [], turn = (to - from) / 2;
+    for (let n = 0; n < 2; n++) for (let i = 0; i < 48; i++) { const a = Math.PI / 2 - i / 48 * 6.283; ring.push(dot(Math.cos(a) * r, H + Math.sin(a) * r, from + (n + i / 48) * turn, .5, ICE, { i: .85, size: 5 })); }
+    batch(ring, from, to + 1);
+    const out = [];
+    for (let i = 0; i < 130; i++) { const a = i / 130 * 6.283, v = 150 + R() * 90; out.push(star({ p: [Math.cos(a) * r, H + Math.sin(a) * r, 0], v: [Math.cos(a - .9) * v, Math.sin(a - .9) * v, jitter(30)], t: to, life: 2 + R() * 1.2, k: 1.5, vt: 8, c: PALE, c2: ROSE, tc: 1, i: .9, trail: .5, size: 2.2 })); }
+    add(out, 14, to, to + 4.5); say(to, 'crackle', 0, .6);
+  };
+
+  // 心跳
+  const heartbeat = (t, H = 250) => {
+    [[0, 44], [.32, 70]].forEach(([d, r]) => { const p = [0, H, 0]; ball(p, t + d, { n: 110, R: r, life: 1.2, c: YOURS, i: .75, trail: .1, N: 5, size: 2.6, k: 3.6, ragged: .02 }); say(t + d, 'pop', 0, .45); });
+  };
+
+  /* ---- 兩盞燈的旅程 ---- */
+  hero([[b(1), -40, 20], [b(8), -70, 130], [b(18), -75, 150], [b(26), -110, 150], [b(31), -150, 215], [b(35), -20, 150], [b(50), -40, 200], [b(67), -55, 170],
+    [b(75), -40, 150], [b(87), 0, 475], [b(96), 0, 480], [b(99), -22, 240], [b(107), -260, 110], [b(115), 140, 200], [b(123), -22, 130], [b(131), -30, 140],
+    [b(141), -190, 170], [b(150), -210, 240], [b(158), -22, 140], [b(164), -250, 120], [b(170), 150, 130], [b(178), -20, 80], [b(188), -22, 120], [b(195), -12, 500]], MINE);
+  hero([[b(13), 470, 120], [b(18), 120, 150], [b(26), 150, 140], [b(31), 210, 110], [b(35), 20, 150], [b(50), 40, 200], [b(67), 55, 170],
+    [b(75), 90, 100], [b(87), 170, 60], [b(91), 160, 80], [b(99), 22, 240], [b(107), -216, 110], [b(115), 184, 200], [b(123), 22, 130], [b(131), 30, 140],
+    [b(141), 190, 170], [b(150), 210, 240], [b(158), 22, 140], [b(164), -206, 120], [b(170), 194, 130], [b(178), 20, 80], [b(188), 22, 120], [b(195), 12, 500]], YOURS);
+
+  /* ---- 前奏（0–10）：水面上只有一盞燈 ---- */
+  tail(b(4), -260); unseen(b(4), 18, 6); tail(b(8), 250); sky(b(5), 10, b(4), { life: 16, i: .6 });
+
+  /* ---- 主歌（10–26）：等待中的人，帶著一朵沒見過的花來了 ---- */
+  lamp(b(12), [-250], { R: 70, H: 250 }); blossom(b(18), 120, 255, 78, ROSE, { c2: PALE, life: 4.4 }); lamp(b(20), [250], { R: 64, H: 220, c: ROSE });
+  blossom(b(22), -140, 240, 58, ORANGE, { c2: ROSE }); blossom(b(24), 40, 300, 62); sky(b(18), 16, b(8), { life: 16, i: .7 });
+
+  /* ---- 導歌（26–35）：窗上的畫，獨自在星空漂流；倒數十秒 ---- */
+  painting(b(26), b(5), b(8) - .5); unseen(b(26), 40, 6);
   for (let i = 0; i < 10; i++) tail(b(CHORUS) - 10 + i, 0);
 
-  /* ---- 零點、副歌一（35–67）：天燈齊放 ---- */
-  opening(b(35)); sky(b(35), 240, 9, { life: 22, up: 19 }); lamp(b(35), [-340, 340], { H: 255, R: 88 }); wave(b(36), 1);
-  starmine(b(37), b(45)); peony(b(39)); lamp(b(42), [-300, 0, 300], { H: 290, R: 92 }); senrin(b(45)); wave(b(47)); wave(b(49), 1);
-  hive(b(51), b(56), [-360, 360]); dumplings(b(52), [-120, -40, 40, 120], { H: 250 }); phoenix(b(57)); wave(b(59));
-  starmine(b(59), b(65)); triple(b(62)); willow(b(65), [-280, 280], { life: 6 });
+  /* ---- 零點、副歌一（35–67）：牽起手，光與影一起出現 ---- */
+  opening(b(35)); sky(b(35), 220, 9, { life: 22, up: 19 }); lamp(b(35), [-340, 340], { H: 255, R: 88 });
+  duo(b(38), 230, 260, 92); blossom(b(40), 0, 330, 90, ROSE, { c2: GOLD, life: 4 }); duo(b(42), 120, 290); unseen(b(43), 90);
+  starmine(b(45), b(51), 1); duo(b(46), 330, 240); peony(b(48)); senrin(b(50)); wave(b(52)); duo(b(54), 200, 300, 100);
+  phoenix(b(57)); hive(b(58), b(61), [-360, 360], { rate: 40 }); triple(b(62)); unseen(b(63), 70); willow(b(65), [-280, 280], { life: 6 });
 
-  /* ---- 間奏（67–75） ---- */
-  hive(b(68), b(73), [0], { rate: 60, fan: 1.15, gain: .5 }); dumplings(b(70), [-330, -270, 270, 330]); sky(b(68), 50, 8, { life: 18 });
+  /* ---- 間奏（67–75）：鬧元宵，蜂炮 ---- */
+  hive(b(68), b(73), [-330, 330], { rate: 55, gain: .5 }); sky(b(68), 40, 8, { life: 18 }); lamp(b(72), [0], { H: 300, R: 96 });
 
-  /* ---- 主歌二（75–99） ---- */
-  lamp(b(77), [-220, 220], { c: ROSE }); solo(b(80), [0], { c: 0, H: 255, R: 100 }); dumplings(b(83), [-210, -140, 140, 210]);
-  lamp(b(86), [0], { H: 290, R: 104 }); solo(b(89), [-300, 300], { c: 1, H: 220 });
-  starmine(b(91), b(97), 1); lamp(b(92), [-300, 300]); peony(b(94)); wave(b(97), 1);
-  for (let i = 0; i < 4; i++) tail(b(97.5) + i * BAR / 4, (i % 2 ? 1 : -1) * 70 * (4 - i));
+  /* ---- 主歌二（75–91）：高塔上聽不見聲音，把風船葛放向天空 ---- */
+  tower(b(76), b(1.5), b(19));
+  [110, 165, 220, 280].forEach((h, i) => lift(220 - i * 25, 150 - i * 40, h, b(82 + i * 1.5), 2.6, { i: .5, trail: .8, thump: .4 })); // 傳不上去的呼喚
+  vines(b(87), 0, 450, 30); vines(b(89), 0, 380, 18);
 
-  /* ---- 副歌二（99–131）：蜂炮大作 ---- */
-  triple(b(99)); sky(b(99), 110, 12, { life: 19, up: 17 }); starmine(b(99), b(111)); wave(b(101)); wave(b(103), 1); peony(b(105));
-  lamp(b(108), [-340, -115, 115, 340], { H: 270, R: 72 }); senrin(b(111));
-  hive(b(113), b(121), [-370, 370], { rate: 75 }); hive(b(117), b(121), [0], { rate: 60 }); wave(b(116)); wave(b(118.5), 1);
-  phoenix(b(121)); willow(b(124), [-300, 0, 300], { life: 6 }); wave(b(127)); triple(b(129));
+  /* ---- 導歌二（91–99）：閒話與姿勢填不滿空洞 ---- */
+  hollow(b(92), -220, 260); hollow(b(93.5), 220, 270); hollow(b(95), 0, 320, 90); hollow(b(96.5), -130, 220, 55); hollow(b(97), 130, 220, 55);
+  for (let i = 0; i < 4; i++) tail(b(97.5) + i * BAR / 4, 150 - i * 45);
 
-  /* ---- 間奏（131–139）：收聲，留一片天燈 ---- */
-  sky(b(131), 90, 14, { life: 24, up: 13 }); tail(b(133), -110); tail(b(135), 110);
+  /* ---- 副歌二（99–131）：大聲喊出來，一起游過整座城，連起兩端 ---- */
+  voice(b(99), 22, 240); triple(b(100)); sky(b(101), 150, 20, { life: 19, up: 14 }); starmine(b(101), b(113), 1);
+  duo(b(103), 300, 250); wave(b(106)); lamp(b(108), [-340, -115, 115, 340], { H: 300, R: 66 });
+  // 有點歪斜的煙火，剛剛好
+  blossom(b(110), -200, 290, 80, ORANGE, { c2: ROSE, vt: 12 }); blossom(b(111), 210, 320, 70, SHADE, { c2: ICE, vt: 12 }); senrin(b(112));
+  hive(b(113), b(118), [-370, 370], { rate: 60 }); wave(b(116)); peony(b(119)); duo(b(121), 160, 300, 96);
+  bridge(b(123), b(4), 11); hive(b(127), b(130), [-400, 400], { rate: 50 }); triple(b(130));
 
-  /* ---- 橋段（139–158）：圓月升起 ---- */
-  moon(b(141), 355, 82); dumplings(b(146), [-330, -265], { H: 160 }); dumplings(b(148), [265, 330], { H: 160 });
-  solo(b(151), [-300, 300], { c: 1, H: 200, R: 74 }); hive(b(154), b(157), [-340, 340], { rate: 40, fan: .5 });
+  /* ---- 間奏（131–139） ---- */
+  sky(b(131), 80, 14, { life: 24, up: 13 }); unseen(b(134), 40);
+
+  /* ---- 橋段（139–158）：滿月與謎一樣的天空，心跳加速，改寫迴圈 ---- */
+  unseen(b(139), 120, 16); moon(b(141), 355, 82);
+  heartbeat(b(147), 170); heartbeat(b(148.5), 170); heartbeat(b(149.5), 170);
+  loop(b(150), b(156), 355, 130);
   for (let i = 0; i < 6; i++) tail(b(155) + i * BAR / 2, (i - 2.5) * 100);
 
-  /* ---- 最後副歌（158–178） ---- */
-  opening(b(158)); sky(b(158), 130, 14, { life: 20, up: 20 }); lamp(b(158), [-340, 340], { H: 265, R: 96 }); wave(b(159), 1);
-  starmine(b(159), b(171)); peony(b(161)); senrin(b(163)); wave(b(164.5)); lamp(b(166), [-360, 0, 360], { H: 300, R: 96 });
-  hive(b(166), b(171), [-370, 370], { rate: 70 }); phoenix(b(168)); wave(b(169.5), 1); triple(b(171));
+  /* ---- 最後副歌（158–178）：再牽一次手，去看光，也去看影 ---- */
+  opening(b(158)); sky(b(158), 130, 14, { life: 20, up: 20 }); duo(b(159), 330, 260, 96);
+  tower(b(160), b(.75), b(8)); duo(b(163), 300, 280, 100); starmine(b(164), b(170), 1); duo(b(166), 240, 300, 104); hive(b(166), b(170), [-400, 400], { rate: 55 });
+  unseen(b(168), 60); bridge(b(168), b(2.5), 6.5); phoenix(b(172));
   finale(LANTERN.final); // 正三尺玉與尼加拉瀑布
 
-  /* ---- 尾奏（178–195）：天燈簇擁著「元宵快樂」 ---- */
-  sky(b(179), 200, 8, { life: 17, up: 14, i: .85 });
+  /* ---- 尾奏（178–195）：天燈、湯圓團圓、祝福，兩盞燈一起飛向沒看過的星星 ---- */
+  sky(b(179), 190, 8, { life: 17, up: 14, i: .8 }); dumplings(b(180), [-390, -320, 320, 390], { H: 150 }); unseen(b(187), 90, 5);
 }
