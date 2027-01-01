@@ -116,7 +116,7 @@ function step(ts) {
   const now = clock.now(); let R = showOf(item.f.id), t = (now - item.at) / 1000 + R.zero; // 本場節目的秒數
   if (t >= R.duration) { next = upcoming(now); item = next[0]; R = showOf(item.f.id); t = (now - item.at) / 1000 + R.zero; if (mode === 'live') setMode('wait'); }
   setRun(showing()); showPlay();
-  const solemn = !!showing().f.memorial || (mode === 'wait' && mourning(now)); // 追思場：素白畫面
+  const solemn = mode === 'wait' ? mourning(now) : !!showing().f.memorial; // 素白：追思日當天的等待畫面，以及追思場本身
   stage.classList.toggle('memorial', solemn);
   if (t >= 0 && mode !== 'live') setMode('live');
   if (mode === 'live') pos = t;
@@ -136,7 +136,7 @@ function step(ts) {
     const o = { wind, smoke, calm: calm.matches, time: ts / 1000, mono: solemn };
     shown = Math.min(1, shown + dt / 2); lamp += ((mode === 'wait' ? 1 : .3) - lamp) * Math.min(1, dt * 1.5);
     const fest = mode !== 'wait' && showing().f.id, last = fest === 'newyear', cam = camera(mode === 'wait' ? 0 : pos, last, run.final), view = engine.view(cam);
-    o.drones = last && pos > run.zero + 5 ? drones.final(pos, view) : fest === 'spring' && pos > run.zero + 5 ? drones.greet(pos, view) : drones.count(label, ts / 1000, view, o);
+    o.drones = last && pos > run.zero + 5 ? drones.final(pos, view) : (fest === 'spring' || fest === 'lantern') && pos > run.zero + 5 ? drones.greet(pos, view, fest) : drones.count(label, ts / 1000, view, o);
     if (mode === 'wait') engine.render(calm.matches ? null : solemn ? whiteIdle : idle, (now / 1000) % IDLE_LEN, { ...o, cam, lamp, fade: shown, gain: Math.min(1, Math.max(0, (-t - 1) / 6)) * .8 });
     else { const f = fade(pos, run.duration) * (cut?.dip ?? 1); engine.render(program(showing().f.palette).gpu, pos, { ...o, cam, lamp, fade: f }); shown = f; }
   }
