@@ -4,8 +4,7 @@
 const AT = { intro: 0, verse1: 17, pre1: 47, chorus1: 63, verse2: 97, chorus2: 135, bridge: 171, chorus3: 205, outro: 241 };
 // final 設在全長之後：鏡頭整場不動
 export const PEACE = { zero: AT.chorus1, duration: 274, final: 1e4 };
-// 預告：只取安靜的段落，避開各段副歌與尾聲
-export const PEACE_TRAILER = [[7, 31, 4], [97, 121, 4], [171, 195, 4]];
+// 本場不開放預演，所以沒有預告片段
 
 const WHITE = [1, .98, .96], SILVER = [.84, .91, 1], PEARL = [.92, .95, 1];
 

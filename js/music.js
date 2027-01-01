@@ -4,7 +4,8 @@
 export const TRACKS = {
   uchiage: { id: '-tKVN2mAKRI', start: 0, preview: 23.2, end: 283, volume: 75, title: 'DAOKO × 米津玄師「打上花火」', url: 'https://www.youtube.com/watch?v=-tKVN2mAKRI' },
   sparkle: { id: 'ng203_KW-6s', start: 0, preview: 19.4, end: 410, volume: 80, title: 'RADWIMPS「スパークル」', url: 'https://www.youtube.com/watch?v=ng203_KW-6s' },
-  olive: { id: 'ZCJSI4RNvMA', start: 0, preview: 17, end: 274, volume: 75, title: 'とた「オリーブ」', url: 'https://www.youtube.com/watch?v=ZCJSI4RNvMA' },
+  yume: { id: 'iAOTwdlEdVg', start: 0, end: 242, volume: 80, title: 'YOASOBI「あの夢をなぞって」', url: 'https://www.youtube.com/watch?v=iAOTwdlEdVg' },
+  olive: { id: 'ZCJSI4RNvMA', start: 0, end: 274, volume: 75, title: 'とた「オリーブ」', url: 'https://www.youtube.com/watch?v=ZCJSI4RNvMA' },
 };
 let api;
 const load = () => api ??= new Promise((ok, no) => {
