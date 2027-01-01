@@ -1,7 +1,7 @@
 // 整場編排，長度跟著背景音樂走。時間單位為秒（等於影片秒數），距離為公尺。
 // 本檔是跨年場的編排，也是其他節日的預設；春節場在 spring.js。
 import { BAR as SPRING_BAR, SPRING, SPRING_TRAILER, arrange as spring } from './spring.js';
-import { BAR as LANTERN_BAR, LANTERN, LANTERN_TRAILER, arrange as lantern } from './lantern.js';
+import { BAR as LANTERN_BAR, LANTERN, arrange as lantern } from './lantern.js';
 export const DURATION = 283;
 export const ZERO = 63.2;          // 節日零點 = 第一段副歌的第一拍
 export const FINAL = 270.6;               // 樂團收尾的一刻，正三尺玉綻放
@@ -277,5 +277,5 @@ export function buildIdle(P) {
 
 // 每個節日播哪一場：零點在第幾秒、全長、尾聲、預告片段與歌曲（music.js 的 TRACKS）
 const MAIN = { zero: ZERO, duration: DURATION, final: FINAL, trailer: TRAILER, track: 'uchiage' };
-const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' }, lantern: { ...LANTERN, trailer: LANTERN_TRAILER, track: 'hananotou' } };
+const SHOWS = { spring: { ...SPRING, trailer: SPRING_TRAILER, track: 'sparkle' }, lantern: { ...LANTERN, noPreview: true, track: 'hananotou' } }; // noPreview：不開放預演，只在準點播出與播完後回放
 export const showOf = id => SHOWS[id] ?? MAIN;

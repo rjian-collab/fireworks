@@ -7,9 +7,6 @@ const CHORUS = 35; // 第一段副歌第一拍，對齊 20:00
 export const LANTERN = { zero: b(CHORUS), duration: 276, final: b(178) };
 export const GREET_LANTERN = [256, 273]; // 無人機「元宵快樂」升空與熄燈
 
-// 預告：避開零點、副歌、圓月與尾聲
-export const LANTERN_TRAILER = [[3, 30, 4], [104, 126, 4], [188, 196, 3]];
-
 const ORANGE = [1, .30, .04], ROSE = [1, .16, .24], RED = [1, .07, .04], GOLD = [1, .45, .125], PALE = [1, .68, .34], WHITE = [1, .96, .90], MOON = [1, .80, .46];
 
 export function arrange(k) {
