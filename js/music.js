@@ -6,7 +6,7 @@ export const TRACKS = {
   sparkle: { id: 'ng203_KW-6s', start: 0, preview: 19.4, end: 410, volume: 80, title: 'RADWIMPS「スパークル」', url: 'https://www.youtube.com/watch?v=ng203_KW-6s' },
   yume: { id: 'iAOTwdlEdVg', start: 0, end: 242, volume: 80, title: 'YOASOBI「あの夢をなぞって」', url: 'https://www.youtube.com/watch?v=iAOTwdlEdVg' },
   olive: { id: 'ZCJSI4RNvMA', start: 0, end: 274, volume: 75, title: 'とた「オリーブ」', url: 'https://www.youtube.com/watch?v=ZCJSI4RNvMA' },
-  hananotou: { id: 'Rwzy6Qt8gq8', start: 0, end: 275.6, volume: 80, title: 'さユり「花の塔」', url: 'https://www.youtube.com/watch?v=Rwzy6Qt8gq8' },
+  hananotou: { id: 'H2r25lVcIHw', start: 0, end: 275.6, volume: 80, title: 'さユり「花の塔」', url: 'https://www.youtube.com/watch?v=H2r25lVcIHw' },
 };
 let api;
 const load = () => api ??= new Promise((ok, no) => {
