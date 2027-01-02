@@ -46,7 +46,7 @@
 - YOASOBI「あの夢をなぞって」：https://www.youtube.com/watch?v=iAOTwdlEdVg
 - とた「オリーブ」，官方 MV：https://www.youtube.com/watch?v=ZCJSI4RNvMA
 
-- さユり「花の塔」：https://www.youtube.com/watch?v=Rwzy6Qt8gq8
+- さユり「花の塔」：https://www.youtube.com/watch?v=H2r25lVcIHw
 
 以 YouTube 官方播放器嵌入，本 repo 不含任何音檔，著作權屬原權利人。本站為個人非營利作品。YouTube 無法載入時改用程式合成的配樂。
 
