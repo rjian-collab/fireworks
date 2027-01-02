@@ -4,11 +4,13 @@
 // 節慶元素：提燈籠、天燈、花燈塔、蜂炮、過橋走百病、元宵圓月、湯圓團圓。
 // 時間點依實測音檔：170 BPM，小節頭 ≈ 0.461 + 1.41176n 秒（把握度中偏低）。
 // 段落是由音量與重複結構推斷，沒有逐段聽過；對拍有偏差時調整下面的秒數即可。
-// 吉他譜只涵蓋前奏，它的小節頭（0.06）和後段推估值（0.461）差一拍；後段維持原值，待複測。
+// 前奏到第一段副歌依吉他譜的小節格（0.05 + 1.41176n）：副歌在第 27 小節（約 38 秒，聽過確認）。
+// 後段的量測錨點（間奏、橋段、留白、最後副歌）沿用原值。
 export const BAR = 240 / 170;
 const snap = t => .461 + Math.round((t - .461) / BAR) * BAR; // 對到最近的小節頭
-const CHORUS = 41.4; // 第一段副歌，對齊 20:00；另一個可能的位置是 64.0
-const VERSE = 13.9, PRE = 31, INTERLUDE = 94, VERSE2 = 106, PRE2 = 123.2, CHORUS2 = 133.2, BRIDGE = 166, BUILD = 192;
+const g = n => .05 + n * BAR; // 吉他譜的第 n 小節
+const CHORUS = g(27); // 第一段副歌，對齊 20:00
+const VERSE = g(10), PRE = g(18), INTERLUDE = 94, VERSE2 = 106, PRE2 = g(83), CHORUS2 = g(92), BRIDGE = 166, BUILD = 192;
 const GAP = [200.2, 203], LAST = 203.8, FINALE = snap(248.9), OUTRO = 255; // GAP：全曲抽空的瞬間，夜空留白
 export const LANTERN = { zero: CHORUS, duration: 276, final: FINALE };
 export const GREET_LANTERN = [256, 273]; // 無人機「元宵快樂」升空與熄燈
@@ -247,11 +249,12 @@ export function arrange(k) {
 
   // 副歌內的相對位置：CHORUS 改動時整段跟著伸縮
   const c1 = f => CHORUS + f * (INTERLUDE - CHORUS);
+  const c2 = n => CHORUS2 + n * BAR; // 副歌二第 n 小節
 
   /* ---- 兩盞燈的旅程（留白的瞬間兩盞燈也熄去） ---- */
-  hero([[.5, -40, 20], [11, -70, 130], [21, -75, 150], [PRE - 4, -110, 150], [PRE, -150, 215], [CHORUS, -20, 150], [c1(.4), -40, 200], [INTERLUDE, -55, 170],
+  hero([[.5, -40, 20], [8, -70, 130], [16, -75, 150], [21, -110, 150], [PRE, -150, 215], [CHORUS, -20, 150], [c1(.4), -40, 200], [INTERLUDE, -55, 170],
     [VERSE2, -40, 150], [120, 0, 475], [130, 0, 480], [CHORUS2, -22, 240], [144, -260, 110], [156, 140, 200], [BRIDGE, -22, 130], [176, -190, 170], [188, -210, 240], [199, -40, 150]], MINE);
-  hero([[17, 470, 120], [23, 120, 150], [PRE - 4, 150, 140], [PRE, 210, 110], [CHORUS, 20, 150], [c1(.4), 40, 200], [INTERLUDE, 55, 170],
+  hero([[15, 470, 120], [19, 120, 150], [22, 150, 140], [PRE, 210, 110], [CHORUS, 20, 150], [c1(.4), 40, 200], [INTERLUDE, 55, 170],
     [VERSE2, 90, 100], [120, 170, 60], [PRE2, 160, 80], [CHORUS2, 22, 240], [144, -216, 110], [156, 184, 200], [BRIDGE, 22, 130], [176, 190, 170], [188, 210, 240], [199, 40, 150]], YOURS);
   hero([[LAST, -22, 140], [215, -250, 120], [228, 150, 130], [240, -20, 80], [256, -22, 120], [266, -22, 120], [275.5, -12, 500]], MINE);
   hero([[LAST, 22, 140], [215, -206, 120], [228, 194, 130], [240, 20, 80], [256, 22, 120], [266, 22, 120], [275.5, 12, 500]], YOURS);
@@ -260,8 +263,8 @@ export function arrange(k) {
   melody(0, 13); unseen(3, 14, 5);
 
   /* ---- 主歌一：等待中的人，帶著一朵沒見過的花來了 ---- */
-  lamp(snap(VERSE + 1), [-250], { R: 70, H: 250 }); blossom(snap(20), 120, 255, 78, ROSE, { c2: PALE, life: 4.4 }); lamp(snap(23), [250], { R: 64, H: 220, c: ROSE });
-  blossom(snap(26), -140, 240, 58, ORANGE, { c2: ROSE }); blossom(snap(28.5), 40, 300, 62); sky(VERSE, 20, 12, { life: 16, i: .7 });
+  lamp(g(11), [-250], { R: 70, H: 250 }); blossom(g(12.75), 120, 255, 78, ROSE, { c2: PALE, life: 4.4 }); lamp(g(14), [250], { R: 64, H: 220, c: ROSE });
+  blossom(g(15.5), -140, 240, 58, ORANGE, { c2: ROSE }); blossom(g(16.75), 40, 300, 62); sky(VERSE, 20, 9, { life: 16, i: .7 });
 
   /* ---- 導歌一：窗上的畫，獨自在星空漂流；倒數十秒 ---- */
   painting(PRE, Math.min(6, (CHORUS - PRE) * .6), (CHORUS - PRE) / 1.4); unseen(PRE, 36, 5);
@@ -271,7 +274,7 @@ export function arrange(k) {
   opening(CHORUS); sky(CHORUS, 220, 9, { life: 22, up: 19 }); lamp(CHORUS, [-340, 340], { H: 255, R: 88 });
   duo(c1(.08), 230, 260, 92); blossom(c1(.16), 0, 330, 90, ROSE, { c2: GOLD, life: 4 }); duo(c1(.23), 120, 290);
   starmine(c1(.27), c1(.42), 1); duo(c1(.31), 330, 240); peony(c1(.37));
-  triple(snap(64)); unseen(snap(64), 90); senrin(c1(.52)); wave(c1(.58)); duo(c1(.63), 200, 300, 100);
+  triple(g(43)); unseen(g(43), 90); senrin(c1(.52)); wave(c1(.58)); duo(c1(.63), 200, 300, 100);
   phoenix(c1(.7)); hive(c1(.72), c1(.79), [-360, 360], { rate: 40 }); triple(c1(.83)); unseen(c1(.84), 60); willow(c1(.9), [-280, 280], { life: 6 });
 
   /* ---- 間奏：前奏旋律再現，鬧元宵放蜂炮 ---- */
@@ -284,16 +287,16 @@ export function arrange(k) {
   vines(snap(116), 0, 450, 30); vines(snap(119), 0, 380, 18);
 
   /* ---- 導歌二：閒話與姿勢填不滿空洞 ---- */
-  hollow(snap(124), -220, 260); hollow(snap(126), 220, 270); hollow(snap(128), 0, 320, 90); hollow(snap(130), -130, 220, 55); hollow(snap(130.6), 130, 220, 55);
+  hollow(g(84), -220, 260); hollow(g(85.5), 220, 270); hollow(g(87), 0, 320, 90); hollow(g(88.5), -130, 220, 55); hollow(g(89), 130, 220, 55);
   for (let i = 0; i < 4; i++) tail(CHORUS2 - (4 - i) * BAR / 4, 150 - i * 45);
 
   /* ---- 副歌二：大聲喊出來，一起游過整座城，連起兩端 ---- */
-  voice(CHORUS2, 22, 240); triple(snap(134.5)); sky(snap(135), 150, 18, { life: 19, up: 14 }); starmine(snap(135), snap(147), 1);
-  duo(snap(138), 300, 250); wave(snap(141)); lamp(snap(143), [-340, -115, 115, 340], { H: 300, R: 66 });
+  voice(CHORUS2, 22, 240); triple(c2(1)); sky(c2(1.25), 150, 18, { life: 19, up: 14 }); starmine(c2(1.25), c2(10), 1);
+  duo(c2(3.5), 300, 250); wave(c2(5.5)); lamp(c2(7), [-340, -115, 115, 340], { H: 300, R: 66 });
   // 有點歪斜的煙火，剛剛好
-  blossom(snap(146), -200, 290, 80, ORANGE, { c2: ROSE, vt: 12 }); blossom(snap(147.5), 210, 320, 70, SHADE, { c2: ICE, vt: 12 }); senrin(snap(149));
-  hive(snap(150), snap(154), [-370, 370], { rate: 60 }); wave(snap(152)); duo(snap(154), 160, 300, 96);
-  bridge(snap(155.7), 3.6, 7); peony(snap(158)); hive(snap(160), snap(163), [-400, 400], { rate: 50 }); triple(snap(163));
+  blossom(c2(9), -200, 290, 80, ORANGE, { c2: ROSE, vt: 12 }); blossom(c2(10), 210, 320, 70, SHADE, { c2: ICE, vt: 12 }); senrin(c2(11));
+  hive(c2(12), c2(15), [-370, 370], { rate: 60 }); wave(c2(13)); duo(c2(14.5), 160, 300, 96);
+  bridge(c2(16), 3.6, 7); peony(c2(17.5)); hive(c2(19), c2(21), [-400, 400], { rate: 50 }); triple(c2(21)); wave(c2(23), 1);
 
   /* ---- 橋段：滿月與謎一樣的天空，心跳加速，改寫迴圈 ---- */
   painting(BRIDGE + .5, 2.5, 4); unseen(BRIDGE, 120, 14); moon(snap(171), 355, 82); sky(168, 50, 8, { life: 17, up: 12 });
